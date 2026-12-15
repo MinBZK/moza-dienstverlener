@@ -47,7 +47,9 @@ const poort = Number(process.env.POORT ?? 3000);
 const host = process.env.HOST ?? '127.0.0.1';
 const maxLogregels = 100;
 
-const instellingenBestand = join(import.meta.dirname, 'instellingen.json');
+// Standaard naast de app. Met INSTELLINGEN_BESTAND kan het elders, bijvoorbeeld in een schrijfbare
+// map op een cluster waar de rest van het bestandssysteem alleen-lezen is.
+const instellingenBestand = process.env.INSTELLINGEN_BESTAND || join(import.meta.dirname, 'instellingen.json');
 
 // Startwaarden uit omgevingsvariabelen; een bewaard instellingenbestand gaat voor.
 const instellingen: Instellingen = {
@@ -102,7 +104,7 @@ function afgeschermd(adres: string): string {
 
 try {
   neemOver(instellingen, JSON.parse(await readFile(instellingenBestand, 'utf8')));
-  console.log('Instellingen gelezen uit instellingen.json');
+  console.log(`Instellingen gelezen uit ${instellingenBestand}`);
 } catch {
   // nog geen bestand: startwaarden blijven staan
 }
