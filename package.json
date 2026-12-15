@@ -11,7 +11,8 @@
     "dev": "node server.ts --dev",
     "build": "tsc --noEmit && vite build",
     "start": "node server.ts",
-    "lint": "nldd lint index.html werkscherm.html instellingen.html portaal.html scenario.html"
+    "lint": "nldd lint index.html werkscherm.html instellingen.html portaal.html scenario.html nmc.html",
+    "test": "node --test \"test/**/*.test.ts\""
   },
   "dependencies": {
     "@nldd/design-system": "0.28.0",

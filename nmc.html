@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>NMC testen · Mock-dienstverlener</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="stylesheet" href="/src/stijl.css">
+    <script type="module" src="/src/nmc.ts"></script>
+  </head>
+  <body>
+    <nldd-shell>
+      <nldd-page>
+        <nldd-skip-link slot="header">
+          <nldd-top-navigation-bar
+            website-title="NMC testen"
+            back-text="Start"
+            back-href="/"
+          ></nldd-top-navigation-bar>
+        </nldd-skip-link>
+
+        <nldd-simple-section>
+          <nldd-title slot="header">
+            <h1 id="kop">NMC testen</h1>
+          </nldd-title>
+          <nldd-tab-bar
+            id="tabs"
+            navigation
+            variant="text"
+            accessible-label="Onderdelen van de NMC"
+          ></nldd-tab-bar>
+          <nldd-spacer size="16"></nldd-spacer>
+          <nldd-rich-text>
+            <p id="uitleg"></p>
+          </nldd-rich-text>
+          <nldd-spacer size="16"></nldd-spacer>
+          <nldd-banner
+            id="melding"
+            variant="critical"
+            text="De testsectie werkt niet"
+            hidden
+          ></nldd-banner>
+          <nldd-form-field
+            id="omgeving-veld"
+            label="Omgeving"
+            hidden
+          >
+            <nldd-dropdown>
+              <select id="omgeving"></select>
+            </nldd-dropdown>
+            <nldd-form-field-help-text><span id="omgeving-adres"></span></nldd-form-field-help-text>
+          </nldd-form-field>
+        </nldd-simple-section>
+
+        <nldd-simple-section
+          id="hulp"
+          hidden
+        >
+          <nldd-title
+            text="Poging opzoeken"
+            heading-level="2"
+            size="display-4"
+          ></nldd-title>
+          <nldd-rich-text>
+            <p>De id's van de poging staan alleen in de database van de omgeving. De laatst verstuurde notificatie is ingevuld.</p>
+          </nldd-rich-text>
+          <nldd-code-viewer
+            id="hulp-sql"
+            appearance="box-base"
+            wrap
+          ></nldd-code-viewer>
+        </nldd-simple-section>
+
+        <nldd-simple-section>
+          <nldd-container
+            id="aanroepen"
+            gap="48"
+          ></nldd-container>
+        </nldd-simple-section>
+
+        <nldd-simple-section
+          id="webhook"
+          background="tinted"
+          hidden
+        >
+          <nldd-title slot="header">
+            <h2>Ontvangen events</h2>
+          </nldd-title>
+          <nldd-rich-text>
+            <p>Van alle omgevingen, met de nieuwste bovenaan. Alleen leveringen met een geldige handtekening komen hier. De NMC levert op <span id="webhook-adres"></span>; dat adres staat bij de dienstverlener in het register van de NMC. Na een herstart van de mock is de lijst leeg.</p>
+          </nldd-rich-text>
+          <nldd-spacer size="16"></nldd-spacer>
+          <nldd-container
+            id="webhook-events"
+            gap="24"
+          ></nldd-container>
+        </nldd-simple-section>
+      </nldd-page>
+    </nldd-shell>
+  </body>
+</html>

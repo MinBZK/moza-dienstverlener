@@ -28,6 +28,8 @@ Open daarna http://127.0.0.1:3000. Je komt op de startpagina. Voor een gebouwde 
 | `/procesapplicatie/index.html` | BLD portaal gebruikers: btw-aangifte doen als ondernemer (roept onder water de procesapplicatie aan) |
 | `/procesapplicatie/werklijst.html` | Ambtenaar portaal: werklijst btw-aangiften (roept onder water de procesapplicatie aan) |
 | `/instellingen.html` | Adressen van magazijn en NMC, zonder of met FSC |
+| `/nmc/notificaties`, `/nmc/wijzigingen`, `/nmc/webhook`, `/nmc/notifynl-callback`, `/nmc/fsc` | De API van de NMC met de hand testen; zie [NMC testen](#nmc-testen) |
+| `/health` | Gezondheid van de server, zonder inlog |
 
 De kaarten "Live demo" in de presentatie:
 
@@ -71,7 +73,7 @@ Stel de adressen in op de pagina Instellingen of vooraf met omgevingsvariabelen.
 | `DEMO_EMAIL` | E-mailadres voor de echte e-mails in de presentatie (dia 8: sjabloon `Herinnering-Fieldlab`, dia 10: `Magazijn-Fieldlab`). Moet op de gastenlijst van NotifyNL staan. De app laat het adres niet zien en schermt het af in het logboek |
 | `NMC_DIRECT_URL` | Adres van de NMC voor de tweede e-mail in de presentatie (na het magazijn), die altijd zonder FSC gaat. Standaard het directe adres bij Instellingen, anders de NMC op het fieldlab |
 | `DEMO_EMAIL_AAN` | `nee`: echte e-mails staan bij het starten uit. Standaard aan; aan- en uitzetten kan ook met de knop "Echte e-mails" op de startdia van de presentatie |
-| `WACHTWOORD`, `GEBRUIKER` | Zet de inlog aan (HTTP Basic). Zonder `WACHTWOORD` is er geen inlog. Gebruiker standaard `fieldlab`. `POST /events` blijft open voor de NMC |
+| `WACHTWOORD`, `GEBRUIKER` | Zet de inlog aan (HTTP Basic). Zonder `WACHTWOORD` is er geen inlog. Gebruiker standaard `fieldlab`. `POST /events` blijft open voor de NMC en `GET /health` voor de controle van het platform |
 | `POORT`, `HOST` | Standaard `3000` en `127.0.0.1` |
 | `INSTELLINGEN_BESTAND` | Waar de pagina Instellingen bewaart. Standaard `instellingen.json` naast de app; zet het op een schrijfbare plek als het bestandssysteem van de container alleen-lezen is. De map moet bestaan |
 
@@ -140,6 +142,98 @@ Terug zonder FSC: `NMC_MODUS=direct` en `NMC_URL`.
 - In fsc-fieldlab toont de controller van de NMC geen transacties: de operator van RINIS geeft de manager geen `txLogAPIAddress`. De Inway legt ze wel vast.
 - Statusmeldingen lopen buiten FSC om, naar `TERUGMELDADRES` + `/events`. Zonder `TERUGMELDADRES` komen er geen.
 
+## NMC testen
+
+Onder `/nmc/` staat een testsectie met vijf tabs. Elke tab stuurt de aanroepen van een dienstverlener (of van NotifyNL) naar een gekozen NMC-omgeving en toont het verzoek, de status, de headers, de body, de duur en of de status klopt. De aanroepen komen uit de map `nmc` van de Bruno-collectie in moza-mock; waar die afwijkt van de OpenAPI-spec van de NMC, geldt de spec.
+
+De sectie staat uit zolang `NMC_TEST_OMGEVINGEN` niet is gezet; de rest van de app werkt dan zoals altijd. Staat ze aan, dan:
+
+- start de app alleen met `WACHTWOORD` en `TERUGMELDADRES`;
+- neemt `POST /events` alleen leveringen aan met een geldige handtekening van de NMC (de JWT uit de spec, gecontroleerd met de JWKS van de ingestelde omgevingen). Een andere levering krijgt 401, of 503 als geen enkele JWKS op te halen is;
+- schrijft de app elke aanroep en levering van de sectie als JSON-regel naar stdout, zonder tokens en persoonsgegevens.
+
+Ontvangen events staan in het geheugen (maximaal 500) en zijn weg na een herstart. De laatste cursor en de ids bewaart de browser per omgeving.
+
+| Variabele | Betekenis |
+| --- | --- |
+| `NMC_TEST_OMGEVINGEN` | JSON-lijst met de omgevingen waaruit je kiest; zie hieronder. Andere adressen neemt de sectie niet aan |
+| `WACHTWOORD`, `GEBRUIKER` | De inlog van de app. `WACHTWOORD` is hier verplicht |
+| `TERUGMELDADRES` | Het publieke adres van deze app. `TERUGMELDADRES` + `/events` moet letterlijk de webhook-URL bij de NMC zijn: het is de `aud` van de JWT |
+| `NMC_TEST_CALLBACK_TOKEN_<ID>` | Het token van de NotifyNL-callback, gelijk aan `NOTIFY_CALLBACK_BEARER_TOKEN` van die omgeving |
+| `NMC_TEST_GRANT_HASH_<ID>` | De grant-hash van het contract met de NMC, voor het token |
+| `NMC_TEST_OUTWAY_GRANT_HASH_<ID>` | De grant-hash voor de outway, als die een eigen contract heeft. Standaard `NMC_TEST_GRANT_HASH_<ID>` |
+| `NMC_TEST_FSC_CERT`, `NMC_TEST_FSC_KEY` | Het group-certificaat van de outway en de sleutel, voor mTLS met de manager en de inway: de PEM zelf of het pad naar een bestand |
+| `NMC_TEST_FSC_CA` | De group-CA waarmee de manager en de inway zijn ondertekend: de PEM zelf of het pad naar een bestand |
+| `NODE_EXTRA_CA_CERTS` | Pad naar de internal-CA van de outway, als die een eigen CA heeft |
+
+`<ID>` is het `id` van de omgeving in hoofdletters, met `_` in plaats van `-`: `pr-135` wordt `PR_135`.
+
+Bewaar certificaat- en sleutelbestanden bij voorkeur buiten de map van de app. `.gitignore` en `.dockerignore` sluiten alleen `.env`, `*.pem` en `*.key` uit.
+
+```json
+[
+  { "id": "stable", "naam": "ZAD stable", "nmcUrl": "https://nmcapi-stable-nd-j7s.rig.prd1.gn2.quattro.rijksapps.nl" },
+  {
+    "id": "pr-135",
+    "naam": "ZAD, PR 135",
+    "nmcUrl": "https://nmcapi-pr-135-nd-j7s.rig.prd1.gn2.quattro.rijksapps.nl",
+    "verbinding": "direct-met-token",
+    "fsc": {
+      "managerUrl": "https://<manager van de aanbieder>:443",
+      "inwayUrl": "https://<inway van de aanbieder>:443",
+      "outwayUrl": "https://<eigen outway>:8443",
+      "outwayOin": "<OIN van de eigen peer>"
+    }
+  }
+]
+```
+
+`verbinding` bepaalt hoe de tabs Notificaties, Wijzigingen en Webhook bij de NMC komen, en ook hoe de app de JWKS voor `/events` ophaalt:
+
+| Waarde | Wat |
+| --- | --- |
+| `direct` (standaard) | Rechtstreeks, zonder token. Werkt alleen als de NMC draait met `NMC_FSC_INGESCHAKELD=false`; anders is het antwoord 401 |
+| `direct-met-token` | Rechtstreeks, met een token van de manager in `Fsc-Authorization`. Voor een preview die zelf niet op een inway staat |
+| `inway` | Via de inway, met een token van de manager |
+| `outway` | Via de eigen outway, met alleen de grant-hash |
+
+Ontbreekt een adres, het OIN of een grant-hash die de gekozen `verbinding` nodig heeft, dan start de app niet; de melding noemt wat er ontbreekt. Ontbreken het certificaat en de sleutel allebei, of de group-CA, dan start de app wel, maar kunnen de aanroepen naar de manager en de inway mislukken.
+
+De tab FSC gebruikt altijd de manager, de inway en de outway uit `fsc`. De tab NotifyNL-callback gaat altijd rechtstreeks, zoals NotifyNL zelf.
+
+Lokaal proberen, met een NMC op poort 8081:
+
+```bash
+WACHTWOORD=lokaal TERUGMELDADRES=http://localhost:3000 \
+  NMC_TEST_OMGEVINGEN='[{"id":"lokaal","naam":"Lokaal","nmcUrl":"http://localhost:8081"}]' npm run dev
+```
+
+### Handmatige stappen op ZAD
+
+Zet de testsectie in een eigen component en een eigen deployment, los van de demo. Omgevingsvariabelen gelden in ZAD voor de hele component, dus met de component van de demo zouden ze ook de demo raken. `deploy.yml` rolt alleen `main` uit; een branch bouw en publiceer je zelf.
+
+1. Bouw en publiceer het image met een eigen tag, nooit `latest` of `main-…`:
+
+   ```bash
+   docker build -t ghcr.io/minbzk/moza-dienstverlener:nmc-test-$(git rev-parse --short HEAD) .
+   docker push ghcr.io/minbzk/moza-dienstverlener:nmc-test-$(git rev-parse --short HEAD)
+   ```
+
+2. Maak in ZAD een component (bijvoorbeeld `nmc-test`, poort 8080) en een deployment (bijvoorbeeld `nmc-test`) met dat image. Gebruik niet de namen uit `ZAD_DEPLOYMENT` en `ZAD_COMPONENT`.
+3. Publiceer de component op het web en gebruik `/health` als health-endpoint.
+4. Zet de variabelen hierboven op de component. Zet een waarde met `$` (een grant-hash) tussen enkele aanhalingstekens. Voeg certificaten en sleutels toe als bijlage en verwijs er met het pad naar.
+5. Laat beheer van de NMC per omgeving de webhook-URL van de dienstverlener zetten op `TERUGMELDADRES` + `/events` (kolom `webhook_url` van de tabel `dienstverlener`).
+6. Voor een nieuwe preview van de NMC: voeg hem toe aan `NMC_TEST_OMGEVINGEN` en herstart de component.
+
+### Handmatige stappen in FSC
+
+1. Zorg voor een eigen peer met een outway; zie [Hoe de peers zijn opgezet](#hoe-de-peers-zijn-opgezet).
+2. Dien een ServiceConnection-contract in voor de dienst van de NMC, met de thumbprint van het certificaat van de outway, en laat de aanbieder het accepteren.
+3. Zet de grant-hash van dat contract in `NMC_TEST_GRANT_HASH_<ID>`.
+4. Zet het group-certificaat van de outway, de sleutel en de group-CA in `NMC_TEST_FSC_CERT`, `NMC_TEST_FSC_KEY` en `NMC_TEST_FSC_CA`. Het token is aan dat certificaat gebonden.
+5. Sta verkeer van de component naar de outway toe met `cross-domain-access`, en zet de internal-CA van de outway in `NODE_EXTRA_CA_CERTS`.
+6. Laat beheer van de NMC het OIN van de peer in het register van dienstverleners zetten; anders antwoordt de NMC 403.
+
 ## Uitrollen op ZAD
 
 Bij elke wijziging op `main` bouwt GitHub Actions (`.github/workflows/deploy.yml`) een container-image (`ghcr.io/minbzk/moza-dienstverlener`) en rolt het uit naar ZAD met [`RijksICTGilde/zad-actions`](https://github.com/RijksICTGilde/zad-actions), zoals bij moza-mock. Bij een pull request controleert `.github/workflows/controle.yml` de app en bouwt het image zonder het te publiceren.
@@ -165,4 +259,5 @@ Sjabloon opnieuw maken: start de app (`npm run dev`) en druk `http://127.0.0.1:3
 - `server.ts`: stuurt de aanroepen door (een browser mag de diensten niet zelf aanroepen), maakt de PDF's, ontvangt statusmeldingen en houdt het logboek bij. In ontwikkelmodus draait Vite in dezelfde server.
 - `public/presentatie/index.html`: de presentatie, één bestand waarin alles zit (ook afbeeldingen en het designsysteem).
 - De pagina's van de app zijn gebouwd met [`@nldd/design-system`](https://github.com/NederlandseDigitaleDienst/design-system), lokaal geïnstalleerd: tijdens gebruik wordt niets van internet geladen.
-- Controleren: `npm run build` (typecontrole) en `npm run lint` (`nldd lint`).
+- `nmc/`: de testsectie voor de NMC. De tabs en aanroepen staan in `nmc/aanroepen.ts`; een tab of aanroep erbij is daar een regel erbij. Het scherm is `nmc.html` met `src/nmc.ts`.
+- Controleren: `npm run build` (typecontrole), `npm run lint` (`nldd lint`) en `npm test` (heeft `openssl` nodig).

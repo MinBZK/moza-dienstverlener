@@ -11,6 +11,9 @@ import { extname, join, normalize } from 'node:path';
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { maakTestbijlage } from './bijlage.ts';
 import { maakBeschikking, type Aangifte } from './beschikking.ts';
+import { tabs } from './nmc/aanroepen.ts';
+import { leesConfiguratie } from './nmc/configuratie.ts';
+import { maakNmcSectie } from './nmc/sectie.ts';
 
 // Per dienst twee opties: zonder FSC (direct naar de dienst) of met FSC
 // (via de eigen Outway, met de grant-hash van het contract als header).
@@ -387,6 +390,16 @@ async function viaBus(req: IncomingMessage, res: ServerResponse, busPad: string)
   }
 }
 
+// NMC-testsectie (/nmc/...): alleen met NMC_TEST_OMGEVINGEN. Dan neemt de sectie ook POST /events
+// over, met controle van de handtekening.
+const nmcConfiguratie = leesConfiguratie(process.env);
+const nmcSectie =
+  nmcConfiguratie &&
+  maakNmcSectie(nmcConfiguratie, poort, (body) => voegToe({ soort: 'statusmelding', verzoek: { methode: 'POST', url: '/events', body } }));
+
+// Elke tab van de testsectie heeft een eigen adres en gebruikt dezelfde pagina.
+const nmcPaden = new Set(tabs.map((t) => `/nmc/${t.id}`));
+
 async function verwerkApi(req: IncomingMessage, res: ServerResponse, pad: string): Promise<boolean> {
   const methode = req.method ?? 'GET';
 
@@ -670,6 +683,7 @@ const inlogWachtwoord = process.env.WACHTWOORD ?? '';
 function magErin(req: IncomingMessage, pad: string): boolean {
   if (!inlogWachtwoord) return true;
   if (pad === '/events' && req.method === 'POST') return true;
+  if (pad === '/health' && req.method === 'GET') return true;
   const [soort, waarde] = (req.headers.authorization ?? '').split(' ');
   if (soort !== 'Basic' || !waarde) return false;
   const verwacht = Buffer.from(`${inlogGebruiker}:${inlogWachtwoord}`);
@@ -684,12 +698,16 @@ createServer(async (req, res) => {
     return;
   }
   try {
+    if (pad === '/health' && req.method === 'GET') return stuurJson(res, 200, { status: 'UP' });
+    if (nmcSectie && (await nmcSectie.verwerk(req, res, pad))) return;
     if (await verwerkApi(req, res, pad)) return;
+    const pagina = nmcPaden.has(pad) ? '/nmc.html' : pad;
     if (vite) {
+      if (pagina !== pad) req.url = pagina;
       vite.middlewares(req, res);
       return;
     }
-    await serveerStatisch(res, pad);
+    await serveerStatisch(res, pagina);
   } catch (e) {
     stuurJson(res, 500, { fout: e instanceof Error ? e.message : String(e) });
   }

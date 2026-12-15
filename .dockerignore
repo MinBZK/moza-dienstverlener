@@ -3,3 +3,6 @@ dist
 instellingen.json
 .git
 .github
+.env
+**/*.pem
+**/*.key
