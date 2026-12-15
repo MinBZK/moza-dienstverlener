@@ -51,7 +51,7 @@ Elke aanroep krijgt een `traceparent`. Wat het werkscherm verstuurt en ontvangt,
 
 ## Instellen
 
-Stel de adressen in op de pagina Instellingen of vooraf met omgevingsvariabelen. Instellingen die je op de pagina bewaart, komen in `instellingen.json` (niet in Git).
+Stel de adressen in op de pagina Instellingen of vooraf met omgevingsvariabelen. Instellingen die je op de pagina bewaart, komen in `instellingen.json` naast de app (niet in Git), of in het bestand uit `INSTELLINGEN_BESTAND`.
 
 | Variabele | Betekenis |
 | --- | --- |
@@ -73,6 +73,7 @@ Stel de adressen in op de pagina Instellingen of vooraf met omgevingsvariabelen.
 | `DEMO_EMAIL_AAN` | `nee`: echte e-mails staan bij het starten uit. Standaard aan; aan- en uitzetten kan ook met de knop "Echte e-mails" op de startdia van de presentatie |
 | `WACHTWOORD`, `GEBRUIKER` | Zet de inlog aan (HTTP Basic). Zonder `WACHTWOORD` is er geen inlog. Gebruiker standaard `fieldlab`. `POST /events` blijft open voor de NMC |
 | `POORT`, `HOST` | Standaard `3000` en `127.0.0.1` |
+| `INSTELLINGEN_BESTAND` | Waar de pagina Instellingen bewaart. Standaard `instellingen.json` naast de app; zet het op een schrijfbare plek als het bestandssysteem van de container alleen-lezen is. De map moet bestaan |
 
 Adressen op het fieldlab (cluster-c): magazijn A (RVO) `https://berichtenmagazijn-a.fbs.cluster-c.fieldlab2026.nl/api/v1`, magazijn B (Belastingdienst) `https://berichtenmagazijn-b.fbs.cluster-c.fieldlab2026.nl/api/v1`, NMC `https://nmc.cluster-c.fieldlab2026.nl`.
 
