@@ -12,12 +12,31 @@ const leesbareVelden = new Set([
   'keys', 'kty', 'use', 'alg', 'kid', 'token_type', 'expires_in', 'grant_type', 'code', 'error',
 ]);
 
+// UUID's, datums en tijden: die lijken op een nummer in groepen, maar blijven leesbaar.
+const leesbaarPatroon = new RegExp(
+  '((?<![0-9a-z])[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?![0-9a-z])'
+  + '|(?<!\\d)(?:19|20)\\d\\d-[01]\\d-[0-3]\\d(?:[T ]\\d\\d:\\d\\d(?::\\d\\d(?:\\.\\d{1,9})?)?(?:Z|[+-]\\d\\d:?\\d\\d)?)?(?!\\d))',
+  'i',
+);
+
+// Cijfers, eventueel in groepen en vast aan een woord. Een groep heeft ten hoogste 15 cijfers: een
+// sequence van een event is langer. Letters en cijfers door elkaar (een cursor) tellen niet mee.
+const nummerPatroon = /(?<![a-z0-9])([a-z]*)(\d{1,15}(?!\d)(?:[ ()-]{1,3}\d{1,15}(?!\d))*)(?![a-z]*\d)/gi;
+
+function zonderNummers(tekst: string): string {
+  // Een BSN, KVK- of telefoonnummer heeft minstens 8 cijfers.
+  return tekst.replace(nummerPatroon, (gevonden, woord: string, nummer: string) =>
+    (nummer.replace(/\D/g, '').length >= 8 ? `${woord}${afgeschermd}` : gevonden));
+}
+
 export function tekstVoorLog(tekst: string): string {
   return tekst
     // Alleen vanaf het begin van een woord zoeken, anders loopt de tijd kwadratisch op met de lengte.
     .replace(/(?<![^\s@=&?/"'<>])[^\s@=&?/"'<>]+(@|%40)[^\s&"'<>]+/gi, afgeschermd)
-    // BSN, KVK- of telefoonnummer; een sequence van een event is langer.
-    .replace(/(?<![\w-])(?:0\d{1,3}-\d{6,8}|\d{8,15})(?![\w-])/g, afgeschermd);
+    // Door de haakjes in het patroon staan de leesbare stukken op de oneven plekken.
+    .split(leesbaarPatroon)
+    .map((deel, i) => (i % 2 ? deel : zonderNummers(deel)))
+    .join('');
 }
 
 function waardeVoorLog(waarde: unknown, leesbaar: boolean): unknown {

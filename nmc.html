@@ -50,6 +50,34 @@
             </nldd-dropdown>
             <nldd-form-field-help-text><span id="omgeving-adres"></span></nldd-form-field-help-text>
           </nldd-form-field>
+          <div
+            id="lijst"
+            hidden
+          >
+            <nldd-spacer size="16"></nldd-spacer>
+            <nldd-banner
+              id="lijst-fout"
+              variant="warning"
+              text="De lijst met pull requests is niet bij te werken"
+              hidden
+            ></nldd-banner>
+            <nldd-spacer size="8"></nldd-spacer>
+            <nldd-rich-text>
+              <p
+                id="lijst-stand"
+                role="status"
+              ></p>
+            </nldd-rich-text>
+            <nldd-spacer size="8"></nldd-spacer>
+            <nldd-button-group>
+              <nldd-button
+                id="lijst-ververs"
+                appearance="secondary"
+                text="Lijst verversen"
+                loading-text="Bezig met verversen"
+              ></nldd-button>
+            </nldd-button-group>
+          </div>
         </nldd-simple-section>
 
         <nldd-simple-section

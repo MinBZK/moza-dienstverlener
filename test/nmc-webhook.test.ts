@@ -10,7 +10,7 @@ const sleutel = maakSleutel('k1');
 function opzet(jwks: Record<string, unknown[]> = { stable: [sleutel.jwk] }) {
   let opgehaald = 0;
   let nu = Date.now();
-  const controle = maakWebhookcontrole(url, Object.keys(jwks), async (id) => {
+  const controle = maakWebhookcontrole(url, () => Object.keys(jwks), async (id) => {
     opgehaald++;
     if (!jwks[id]) throw new Error('onbereikbaar');
     return { keys: jwks[id] as never[], maxAge: 3600 };
@@ -76,7 +76,7 @@ test('een onbekende kid ververst alle omgevingen in één ronde, zodat wachttijd
   let traag = false;
   const gevraagd: string[] = [];
   const losgelaten: (() => void)[] = [];
-  const controle = maakWebhookcontrole(url, ['kort', 'lang'], async (id) => {
+  const controle = maakWebhookcontrole(url, () => ['kort', 'lang'], async (id) => {
     gevraagd.push(id);
     if (traag) await new Promise<void>((klaar) => losgelaten.push(klaar));
     return { keys: [sleutel.jwk] as never[], maxAge: id === 'kort' ? 10 : 3600 };

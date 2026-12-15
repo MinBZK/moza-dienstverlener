@@ -170,7 +170,8 @@ test('een ondertekende levering komt in de lijst, nieuwste eerst; een andere nie
       method: 'POST', body,
       headers: { 'content-type': 'application/cloudevents-batch+json', 'nmc-cursor': 'c1', ...(jwt ? { authorization: `Bearer ${jwt}` } : {}) },
     })).status;
-  const event = (id: string) => ({ id, subject: 'n-1', data: { nieuweStatus: 'bezorgd', versie: 1 } });
+  // Een notificatie die de mock niet zelf verstuurde; alleen de sleutel zegt dan waar het event vandaan komt.
+  const event = (id: string) => ({ id, subject: 'n-elders', data: { nieuweStatus: 'bezorgd', versie: 1 } });
   const geldig = (body: string) => lever(body, maakJwt(webhookClaims(`${terugmeldadres}/events`, body, 'c1'), sleutel));
 
   assert.equal(await lever('[{"id":"vals"}]'), 401);

@@ -146,17 +146,22 @@ Terug zonder FSC: `NMC_MODUS=direct` en `NMC_URL`.
 
 Onder `/nmc/` staat een testsectie met vijf tabs. Elke tab stuurt de aanroepen van een dienstverlener (of van NotifyNL) naar een gekozen NMC-omgeving en toont het verzoek, de status, de headers, de body, de duur en of de status klopt. De aanroepen komen uit de map `nmc` van de Bruno-collectie in moza-mock; waar die afwijkt van de OpenAPI-spec van de NMC, geldt de spec.
 
-De sectie staat uit zolang `NMC_TEST_OMGEVINGEN` niet is gezet; de rest van de app werkt dan zoals altijd. Staat ze aan, dan:
+De sectie staat uit zolang `NMC_TEST_URL_PATROON` en `NMC_TEST_OMGEVINGEN` geen van beide zijn gezet; de rest van de app werkt dan zoals altijd. Staat ze aan, dan:
 
 - start de app alleen met `WACHTWOORD` en `TERUGMELDADRES`;
-- neemt `POST /events` alleen leveringen aan met een geldige handtekening van de NMC (de JWT uit de spec, gecontroleerd met de JWKS van de ingestelde omgevingen). Een andere levering krijgt 401, of 503 als geen enkele JWKS op te halen is;
-- schrijft de app elke aanroep en levering van de sectie als JSON-regel naar stdout, zonder tokens en persoonsgegevens.
+- neemt `POST /events` alleen leveringen aan met een geldige handtekening van de NMC (de JWT uit de spec, gecontroleerd met de JWKS van de omgevingen die te kiezen zijn). Een andere levering krijgt 401, of 503 als geen enkele JWKS op te halen is;
+- schrijft de app elke aanroep en levering van de sectie als JSON-regel naar stdout, zonder de ingestelde geheimen en tokens. Van onbekende velden komt alleen de naam in het log. In vrije tekst, zoals `detail`, schermt de app e-mailadressen en nummers van 8 cijfers of meer af op patroon. Dat is geen garantie: een naam of een nummer in een andere vorm kan in het log blijven staan;
+- verbieden de pagina's onder `/nmc/` dat een andere site ze in een frame toont.
 
 Ontvangen events staan in het geheugen (maximaal 500) en zijn weg na een herstart. De laatste cursor en de ids bewaart de browser per omgeving.
 
 | Variabele | Betekenis |
 | --- | --- |
-| `NMC_TEST_OMGEVINGEN` | JSON-lijst met de omgevingen waaruit je kiest; zie hieronder. Andere adressen neemt de sectie niet aan |
+| `NMC_TEST_URL_PATROON` | Het adres van de NMC op ZAD, met `<deployment>` op de plek van de naam; zie [Latest en pull requests](#latest-en-pull-requests) |
+| `NMC_TEST_VERBINDING`, `NMC_TEST_FSC` | De `verbinding` (standaard `direct`) en het JSON-object `fsc` voor alle omgevingen uit het patroon, met de waarden die hieronder bij `NMC_TEST_OMGEVINGEN` staan |
+| `NMC_TEST_CALLBACK_TOKEN`, `NMC_TEST_GRANT_HASH` | Het callback-token en de grant-hash voor alle omgevingen uit het patroon. Een waarde met `_<ID>` gaat voor |
+| `NMC_TEST_GITHUB_API` | Adres van de API van GitHub, standaard `https://api.github.com`. Voor een nagebootste GitHub bij het testen |
+| `NMC_TEST_OMGEVINGEN` | JSON-lijst met omgevingen die je zelf toevoegt, bijvoorbeeld een lokale NMC; zie [Eigen omgevingen](#eigen-omgevingen) |
 | `WACHTWOORD`, `GEBRUIKER` | De inlog van de app. `WACHTWOORD` is hier verplicht |
 | `TERUGMELDADRES` | Het publieke adres van deze app. `TERUGMELDADRES` + `/events` moet letterlijk de webhook-URL bij de NMC zijn: het is de `aud` van de JWT |
 | `NMC_TEST_CALLBACK_TOKEN_<ID>` | Het token van de NotifyNL-callback, gelijk aan `NOTIFY_CALLBACK_BEARER_TOKEN` van die omgeving |
@@ -169,6 +174,25 @@ Ontvangen events staan in het geheugen (maximaal 500) en zijn weg na een herstar
 `<ID>` is het `id` van de omgeving in hoofdletters, met `_` in plaats van `-`: `pr-135` wordt `PR_135`.
 
 Bewaar certificaat- en sleutelbestanden bij voorkeur buiten de map van de app. `.gitignore` en `.dockerignore` sluiten alleen `.env`, `*.pem` en `*.key` uit.
+
+### Latest en pull requests
+
+```bash
+NMC_TEST_URL_PATROON='https://nmcapi-<deployment>-nd-j7s.rig.prd1.gn2.quattro.rijksapps.nl'
+```
+
+Met het patroon staan in de keuzelijst eerst `latest` en dan de open pull requests van `MinBZK/moza-notificatiemanagementcomponent`, met nummer en titel en zonder die van bots. Voor `<deployment>` vult de server alleen `latest` of `pr-<nummer>` in; andere adressen neemt de sectie niet aan.
+
+- De server haalt de lijst zonder token op bij de openbare API van GitHub en bewaart hem vijf minuten. **Lijst verversen** controleert de previews meteen en vraagt GitHub hooguit eens per minuut om een nieuwe lijst.
+- Een pull request is alleen te kiezen als zijn preview 200 geeft op `/q/health/ready`.
+- Is GitHub niet bereikbaar, dan blijven `latest` en de laatst bekende lijst werken en staat dat op de pagina. De lijst staat in het geheugen: na een herstart zonder GitHub is er alleen `latest`.
+- Met `inway` of `outway` bepaalt het contract welke NMC antwoordt. Daarvoor is per omgeving een eigen `NMC_TEST_GRANT_HASH_<ID>` nodig; `NMC_TEST_GRANT_HASH` geldt alleen voor het token en `direct-met-token`.
+- Het callback-token en het FSC-token gaan mee naar de gekozen preview, en de code van die pull request kan ze lezen. Gebruik in de gedeelde variabelen daarom alleen testwaarden.
+- Een preview erft de sleutel voor de webhook van `latest`. Bij een event staat daarom de omgeving waar de sectie de notificatie heen stuurde. Van een notificatie die de sectie niet zelf verstuurde (of van vóór een herstart) staan alle omgevingen met die sleutel erbij.
+
+### Eigen omgevingen
+
+Omgevingen uit `NMC_TEST_OMGEVINGEN` staan onder die uit het patroon. Bij hetzelfde `id` gaat de eigen omgeving voor.
 
 ```json
 [
@@ -197,7 +221,7 @@ Bewaar certificaat- en sleutelbestanden bij voorkeur buiten de map van de app. `
 | `inway` | Via de inway, met een token van de manager |
 | `outway` | Via de eigen outway, met alleen de grant-hash |
 
-Ontbreekt een adres, het OIN of een grant-hash die de gekozen `verbinding` nodig heeft, dan start de app niet; de melding noemt wat er ontbreekt. Ontbreken het certificaat en de sleutel allebei, of de group-CA, dan start de app wel, maar kunnen de aanroepen naar de manager en de inway mislukken.
+Ontbreekt een adres, het OIN of een grant-hash die de gekozen `verbinding` nodig heeft, dan start de app niet; de melding noemt wat er ontbreekt. Bij een pull request uit de lijst blijkt dat pas bij de aanroep: die krijgt 409 met dezelfde uitleg. Ontbreken het certificaat en de sleutel allebei, of de group-CA, dan start de app wel, maar kunnen de aanroepen naar de manager en de inway mislukken.
 
 De tab FSC gebruikt altijd de manager, de inway en de outway uit `fsc`. De tab NotifyNL-callback gaat altijd rechtstreeks, zoals NotifyNL zelf.
 
@@ -223,7 +247,7 @@ Zet de testsectie in een eigen component en een eigen deployment, los van de dem
 3. Publiceer de component op het web en gebruik `/health` als health-endpoint.
 4. Zet de variabelen hierboven op de component. Zet een waarde met `$` (een grant-hash) tussen enkele aanhalingstekens. Voeg certificaten en sleutels toe als bijlage en verwijs er met het pad naar.
 5. Laat beheer van de NMC per omgeving de webhook-URL van de dienstverlener zetten op `TERUGMELDADRES` + `/events` (kolom `webhook_url` van de tabel `dienstverlener`).
-6. Voor een nieuwe preview van de NMC: voeg hem toe aan `NMC_TEST_OMGEVINGEN` en herstart de component.
+6. Een nieuwe preview van de NMC komt met `NMC_TEST_URL_PATROON` vanzelf in de lijst; herstarten is niet nodig. Alleen voor `inway` en `outway` zet je eerst zijn eigen grant-hash en herstart je de component.
 
 ### Handmatige stappen in FSC
 

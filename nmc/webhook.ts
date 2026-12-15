@@ -59,7 +59,7 @@ function claimfout(claims: Jwt['claims'], { cursor, body }: Levering, webhookUrl
 
 export function maakWebhookcontrole(
   webhookUrl: string,
-  omgevingen: string[],
+  huidigeOmgevingen: () => string[],
   haalJwks: (omgeving: string) => Promise<Jwks>,
   klok: () => number = Date.now,
 ): (levering: Levering) => Promise<Controle> {
@@ -81,18 +81,19 @@ export function maakWebhookcontrole(
   }
 
   const geldig = (omgeving: string) => (bewaard.get(omgeving)?.verloopt ?? 0) > klok();
-  const metKid = (kid: string) =>
+  const metKid = (omgevingen: string[], kid: string) =>
     omgevingen.flatMap((omgeving) => (geldig(omgeving) ? bewaard.get(omgeving)!.keys.filter((k) => k.kid === kid).map((jwk) => ({ omgeving, jwk })) : []));
 
   return async (levering) => {
     const jwt = ontleed(levering.authorization);
     if (typeof jwt === 'string') return { ok: false, reden: jwt };
     const { kid } = jwt;
+    const omgevingen = huidigeOmgevingen();
 
     // Eén ronde, zodat de wachttijden van traag antwoordende omgevingen niet optellen.
-    const bekend = metKid(kid).length > 0;
+    const bekend = metKid(omgevingen, kid).length > 0;
     await Promise.all(omgevingen.filter((o) => !bekend || !geldig(o)).map(ververs));
-    const kandidaten = metKid(kid);
+    const kandidaten = metKid(omgevingen, kid);
     if (kandidaten.length === 0) {
       const tijdelijk = !omgevingen.some(geldig);
       return { ok: false, reden: tijdelijk ? 'de JWKS is niet op te halen' : 'onbekende kid', tijdelijk };

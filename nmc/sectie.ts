@@ -6,6 +6,7 @@ import { aanroepen, fscTokenBody, tabs, type Aanroep, type Route } from './aanro
 import { geheimNaam, ontbreektVoor, type Configuratie, type Omgeving, type Verbinding } from './configuratie.ts';
 import { bewaarToken, haalToken, tokenBody, transactieId } from './fsc.ts';
 import { bodyVoorLog, tekstVoorLog, zonderGeheimen } from './masker.ts';
+import { maakOmgevingslijst, type Keuze } from './omgevingslijst.ts';
 import { foutTekst, verstuur, type Antwoord } from './verstuur.ts';
 import { maakWebhookcontrole, type Jwks } from './webhook.ts';
 
@@ -21,6 +22,9 @@ const verborgen = '(afgeschermd)';
 // Per stap van de JWKS voor de webhook: token en JWKS blijven zo samen onder de 10 seconden die de
 // NMC op het antwoord wacht.
 const jwksStapMs = 4_000;
+// Zo lang wacht een levering op een verouderde omgevingenlijst; past ook nog binnen die 10 seconden.
+const lijstStapMs = 1_500;
+const maxHerkomst = 1000;
 
 export type OntvangenEvent = {
   ontvangenOp: string;
@@ -96,9 +100,48 @@ const toonbaarAntwoord = (ruw: Antwoord, geheimen: string[]): Antwoord => ({
 });
 
 export function maakNmcSectie(config: Configuratie, poort: number, bijStatusmelding: (body: unknown) => void) {
-  const omgevingen = new Map(config.omgevingen.map((o) => [o.id, o]));
-  const geheimen = config.omgevingen.flatMap((o) => [o.callbackToken, o.grantHash, o.outwayGrantHash]);
+  const { geheimen } = config;
+  const lijst = config.lijst && maakOmgevingslijst(config.lijst, (regel) => log({ ...regel, url: tekstVoorLog(String(regel.url)) }));
   const events: OntvangenEvent[] = [];
+  // Naar welke omgeving een notificatie ging. Previews erven de sleutel van latest, dus de
+  // handtekening alleen wijst niet altijd één omgeving aan.
+  const herkomst = new Map<string, string>();
+
+  // latest en de pull requests, daarna de eigen omgevingen; met hetzelfde id gaat de eigen voor.
+  function keuzes(): Keuze[] {
+    const eigen = config.omgevingen.map((omgeving) => ({ omgeving, beschikbaar: true }));
+    const uitLijst = lijst?.keuzes() ?? [];
+    return [...uitLijst.filter((k) => !eigen.some((e) => e.omgeving.id === k.omgeving.id)), ...eigen];
+  }
+  const isEigen = (id: string) => config.omgevingen.some((o) => o.id === id);
+  const zoek = (id: string) => keuzes().find((k) => k.omgeving.id === id);
+
+  const voorScherm = () => ({
+    omgevingen: keuzes().map(({ omgeving: { id, naam, nmcUrl, verbinding }, beschikbaar }) => ({
+      id, naam, nmcUrl, verbinding, ...(isEigen(id) ? {} : { beschikbaar }),
+    })),
+    lijst: lijst?.stand(),
+  });
+
+  function onthoudHerkomst(omgeving: string, body: string): void {
+    try {
+      const { notificatieId } = JSON.parse(body) as { notificatieId?: unknown };
+      if (typeof notificatieId !== 'string') return;
+      herkomst.delete(notificatieId);
+      herkomst.set(notificatieId, omgeving);
+      if (herkomst.size > maxHerkomst) herkomst.delete(herkomst.keys().next().value!);
+    } catch {
+      // geen JSON: geen notificatie om te onthouden
+    }
+  }
+
+  // De omgevingen bij een event. Met de sleutel van latest telt de onthouden omgeving, ook als die nu
+  // niet antwoordt of uit de lijst is; alleen een eigen omgeving met een eigen sleutel gaat daarvoor.
+  function omgevingenVan(subject: string, ondertekenaars: string[]): string[] {
+    const bekend = herkomst.get(subject);
+    if (bekend === undefined) return ondertekenaars;
+    return ondertekenaars.includes(bekend) || !ondertekenaars.every(isEigen) ? [bekend] : ondertekenaars;
+  }
 
   // Adres en headers per manier om bij de NMC te komen.
   async function viaVerbinding(o: Omgeving, verbinding: Verbinding, timeoutMs?: number): Promise<{ basis: string; headers: Record<string, string>; metTls: boolean }> {
@@ -123,6 +166,7 @@ export function maakNmcSectie(config: Configuratie, poort: number, bijStatusmeld
     if (a.metCallbackToken && !o.callbackToken) return geheimNaam('CALLBACK_TOKEN', o.id);
     if (a.route === 'manager') return ontbreektVoor(o, 'direct-met-token');
     if (a.route === 'inway' || a.route === 'outway') return ontbreektVoor(o, a.route);
+    if (a.route === 'dienstverlener') return ontbreektVoor(o, o.verbinding);
     return undefined;
   }
 
@@ -146,6 +190,7 @@ export function maakNmcSectie(config: Configuratie, poort: number, bijStatusmeld
       });
       // Alleen een token voor de ingestelde grant is bruikbaar voor de andere aanroepen.
       if (a.route === 'manager' && ruw.status === 200 && body === fscTokenBody) bewaarToken(o, ruw);
+      if (ruw.status === 202) onthoudHerkomst(o.id, ruw.body);
       antwoord = toonbaarAntwoord(ruw, geheimen);
     } catch (e) {
       fout = zonderGeheimen(foutTekst(e), geheimen);
@@ -159,7 +204,7 @@ export function maakNmcSectie(config: Configuratie, poort: number, bijStatusmeld
   }
 
   async function haalJwks(id: string): Promise<Jwks> {
-    const o = omgevingen.get(id)!;
+    const o = zoek(id)!.omgeving;
     const a = aanroepen.find((x) => x.id === 'jwks')!;
     let status: number | undefined;
     let fout: string | undefined;
@@ -180,7 +225,7 @@ export function maakNmcSectie(config: Configuratie, poort: number, bijStatusmeld
     }
   }
 
-  const controleer = maakWebhookcontrole(config.webhookUrl, [...omgevingen.keys()], haalJwks);
+  const controleer = maakWebhookcontrole(config.webhookUrl, () => keuzes().filter((k) => k.beschikbaar).map((k) => k.omgeving.id), haalJwks);
 
   async function ontvangLevering(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const antwoord = (status: number, regel: Record<string, unknown>) => {
@@ -189,6 +234,7 @@ export function maakNmcSectie(config: Configuratie, poort: number, bijStatusmeld
     };
     const body = await leesBegrensd(req, maxLevering);
     if (!body) return antwoord(413, { reden: 'groter dan 1 MB' });
+    if (lijst) await Promise.race([lijst.ververs(), new Promise((klaar) => setTimeout(klaar, lijstStapMs))]);
     const cursor = req.headers['nmc-cursor'];
     const controle = await controleer({ authorization: req.headers.authorization, cursor: typeof cursor === 'string' ? cursor : undefined, body });
     if (!controle.ok) return antwoord(controle.tijdelijk ? 503 : 401, { reden: controle.reden });
@@ -203,10 +249,11 @@ export function maakNmcSectie(config: Configuratie, poort: number, bijStatusmeld
       return antwoord(400, { reden: 'geen CloudEvents-batch' });
     }
     const ontvangenOp = new Date().toISOString();
-    const namen = controle.omgevingen.map((id) => omgevingen.get(id)!.naam);
+    const namen = new Map(keuzes().map((k) => [k.omgeving.id, k.omgeving.naam]));
     for (const event of batch as Record<string, unknown>[]) {
+      const van = omgevingenVan(String(event.subject), controle.omgevingen);
       const dubbel = events.some((e) => e.event.id === event.id);
-      events.unshift({ ontvangenOp, omgevingen: namen, cursor: String(cursor), dubbel, event });
+      events.unshift({ ontvangenOp, omgevingen: van.map((id) => namen.get(id) ?? id), cursor: String(cursor), dubbel, event });
     }
     events.length = Math.min(events.length, maxEvents);
     bijStatusmelding(batch);
@@ -219,12 +266,13 @@ export function maakNmcSectie(config: Configuratie, poort: number, bijStatusmeld
       return true;
     }
     if (pad === '/api/nmc-test/configuratie' && req.method === 'GET') {
-      stuurJson(res, 200, {
-        omgevingen: config.omgevingen.map(({ id, naam, nmcUrl, verbinding }) => ({ id, naam, nmcUrl, verbinding })),
-        webhookUrl: config.webhookUrl,
-        tabs,
-        aanroepen,
-      });
+      await lijst?.ververs();
+      stuurJson(res, 200, { ...voorScherm(), webhookUrl: config.webhookUrl, tabs, aanroepen });
+      return true;
+    }
+    if (pad === '/api/nmc-test/omgevingen/verversen' && req.method === 'POST') {
+      await lijst?.ververs(true);
+      stuurJson(res, 200, voorScherm());
       return true;
     }
     if (pad === '/api/nmc-test/webhook' && req.method === 'GET') {
@@ -245,10 +293,15 @@ export function maakNmcSectie(config: Configuratie, poort: number, bijStatusmeld
       } catch {
         // geen JSON: de omgeving is dan onbekend
       }
-      const omgeving = omgevingen.get(String(invoer.omgeving));
+      const keuze = zoek(String(invoer.omgeving));
       const aanroep = aanroepen.find((a) => a.id === invoer.aanroep);
-      if (!omgeving || !aanroep) {
+      if (!keuze || !aanroep) {
         stuurJson(res, 400, { fout: 'Onbekende omgeving of aanroep.' });
+        return true;
+      }
+      const { omgeving } = keuze;
+      if (!keuze.beschikbaar) {
+        stuurJson(res, 409, { fout: `De preview van ${omgeving.naam} antwoordt niet. Ververs de lijst als hij net is gestart.` });
         return true;
       }
       const mist = ontbreekt(omgeving, aanroep);

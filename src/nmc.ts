@@ -2,10 +2,12 @@
 import { bijVersturen, element, waarde, zetWaarde } from './gedeeld.ts';
 import type { Aanroep, Tab, WaardeNaam, Waarden } from '../nmc/aanroepen.ts';
 import { bewaar, vulBodyIn, vulQueryIn } from '../nmc/invullen.ts';
+import type { Lijststand } from '../nmc/omgevingslijst.ts';
 import type { OntvangenEvent, Uitkomst } from '../nmc/sectie.ts';
 
-type Omgeving = { id: string; naam: string; nmcUrl: string; verbinding: string };
-type Configuratie = { omgevingen: Omgeving[]; webhookUrl: string; tabs: Tab[]; aanroepen: Aanroep[] };
+type Omgeving = { id: string; naam: string; nmcUrl: string; verbinding: string; beschikbaar?: boolean };
+type Omgevingen = { omgevingen: Omgeving[]; lijst?: Lijststand };
+type Configuratie = Omgevingen & { webhookUrl: string; tabs: Tab[]; aanroepen: Aanroep[] };
 type Formulier = { vul: (gewijzigd?: WaardeNaam[]) => void; wisUitkomst: () => void };
 
 const verbindingTekst: Record<string, string> = {
@@ -204,11 +206,36 @@ async function verversEvents(): Promise<void> {
   }));
 }
 
+// --- Omgevingen ----------------------------------------------------------------
+
+// Vult de keuzelijst en houdt de huidige keuze vast zolang die te kiezen is.
+function vulKeuze(keuze: HTMLSelectElement, omgevingen: Omgeving[], gekozen: string | null): void {
+  keuze.replaceChildren(...omgevingen.map((o) => {
+    const optie = new Option(o.beschikbaar === false ? `${o.naam} (preview antwoordt niet)` : o.naam, o.id);
+    optie.disabled = o.beschikbaar === false;
+    return optie;
+  }));
+  const bruikbaar = omgevingen.filter((o) => o.beschikbaar !== false);
+  keuze.value = (bruikbaar.find((o) => o.id === gekozen) ?? bruikbaar[0]).id;
+}
+
+function toonLijststand(lijst: Lijststand | undefined, fout = lijst?.fout): void {
+  element<HTMLElement>('#lijst').hidden = !lijst;
+  if (!lijst) return;
+  const banner = element<HTMLElement>('#lijst-fout');
+  banner.hidden = !fout;
+  const rest = lijst.opgehaaldOp ? 'latest en de laatst bekende lijst blijven werken.' : 'latest blijft werken.';
+  banner.setAttribute('supporting-text', `${fout ?? ''}. ${rest}`);
+  element<HTMLElement>('#lijst-stand').textContent = lijst.opgehaaldOp
+    ? `Pull requests opgehaald op ${new Date(lijst.opgehaaldOp).toLocaleString('nl-NL')}.`
+    : 'De pull requests zijn nog niet opgehaald.';
+}
+
 // --- Start ---------------------------------------------------------------------
 
 async function start(): Promise<void> {
   const antwoord = await fetch('/api/nmc-test/configuratie');
-  if (antwoord.status === 404) throw new Error('De testsectie staat uit op deze server: NMC_TEST_OMGEVINGEN is niet gezet.');
+  if (antwoord.status === 404) throw new Error('De testsectie staat uit op deze server: NMC_TEST_OMGEVINGEN en NMC_TEST_URL_PATROON zijn niet gezet.');
   if (!antwoord.ok) throw new Error(`De server gaf ${antwoord.status}.`);
   const config = (await antwoord.json()) as Configuratie;
 
@@ -220,9 +247,7 @@ async function start(): Promise<void> {
     maak('nldd-tab-bar-item', { text: t.titel, href: `/nmc/${t.id}`, ...(t === tab ? { current: '' } : {}) })));
 
   const keuze = element<HTMLSelectElement>('#omgeving');
-  for (const o of config.omgevingen) keuze.append(new Option(o.naam, o.id));
-  const bewaard = localStorage.getItem('nmc-test-omgeving');
-  if (config.omgevingen.some((o) => o.id === bewaard)) keuze.value = bewaard!;
+  vulKeuze(keuze, config.omgevingen, localStorage.getItem('nmc-test-omgeving'));
   const huidige = () => config.omgevingen.find((o) => o.id === keuze.value)!;
 
   const toonPoging = () => {
@@ -249,6 +274,28 @@ async function start(): Promise<void> {
   element<HTMLElement>('#aanroepen').append(...formulieren.map((f) => f.el));
   keuze.addEventListener('change', toonOmgeving);
   element<HTMLElement>('#omgeving-veld').hidden = false;
+  toonLijststand(config.lijst);
+  const ververs = element<HTMLElement>('#lijst-ververs');
+  ververs.addEventListener('click', async () => {
+    if (ververs.hasAttribute('loading')) return;
+    ververs.setAttribute('loading', '');
+    try {
+      const a = await fetch('/api/nmc-test/omgevingen/verversen', { method: 'POST' });
+      if (!a.ok) throw new Error(`De server gaf ${a.status}`);
+      const nieuw = (await a.json()) as Omgevingen;
+      const eerder = keuze.value;
+      config.omgevingen = nieuw.omgevingen;
+      config.lijst = nieuw.lijst;
+      vulKeuze(keuze, config.omgevingen, eerder);
+      toonLijststand(config.lijst);
+      // Alleen bij een andere omgeving, anders gaat weg wat er is ingevuld.
+      if (keuze.value !== eerder) toonOmgeving();
+    } catch (e) {
+      toonLijststand(config.lijst, e instanceof Error ? e.message : String(e));
+    } finally {
+      ververs.removeAttribute('loading');
+    }
+  });
   element<HTMLElement>('#hulp').hidden = tab.id !== 'notifynl-callback';
   toonOmgeving();
 
