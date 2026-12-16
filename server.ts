@@ -397,8 +397,8 @@ const nmcSectie =
   nmcConfiguratie &&
   maakNmcSectie(nmcConfiguratie, poort, (body) => voegToe({ soort: 'statusmelding', verzoek: { methode: 'POST', url: '/events', body } }));
 
-// Elke tab van de testsectie heeft een eigen adres en gebruikt dezelfde pagina.
-const nmcPaden = new Set(tabs.map((t) => `/nmc/${t.id}`));
+// Elke tab van de testsectie heeft een eigen adres en gebruikt dezelfde pagina; /nmc toont de eerste tab.
+const nmcPaden = new Set(['/nmc', ...tabs.map((t) => `/nmc/${t.id}`)]);
 
 async function verwerkApi(req: IncomingMessage, res: ServerResponse, pad: string): Promise<boolean> {
   const methode = req.method ?? 'GET';
@@ -697,7 +697,7 @@ createServer(async (req, res) => {
       res.writeHead(400).end('Ongeldig adres.');
       return;
     }
-    const pad = new URL(req.url ?? '/', 'http://localhost').pathname;
+    const { pathname: pad, search } = new URL(req.url ?? '/', 'http://localhost');
     if (!magErin(req, pad)) {
       res.writeHead(401, { 'www-authenticate': 'Basic realm="Fundament Dienstverlener", charset="UTF-8"' }).end('Inloggen nodig.');
       return;
@@ -705,9 +705,14 @@ createServer(async (req, res) => {
     if (pad === '/health' && req.method === 'GET') return stuurJson(res, 200, { status: 'UP' });
     if (nmcSectie && (await nmcSectie.verwerk(req, res, pad))) return;
     if (await verwerkApi(req, res, pad)) return;
+    // Alleen naar een bekend pad, dus nooit naar een andere site.
+    if (nmcSectie && pad.endsWith('/') && nmcPaden.has(pad.slice(0, -1))) {
+      res.writeHead(308, { location: pad.slice(0, -1) + search }).end();
+      return;
+    }
     const pagina = nmcPaden.has(pad) ? '/nmc.html' : pad;
     // Met normalize, want //nmc.html geeft dezelfde pagina.
-    if (/^\/nmc[/.]/.test(posix.normalize(pad))) {
+    if (/^\/nmc([/.]|$)/.test(posix.normalize(pad))) {
       res.setHeader('content-security-policy', "frame-ancestors 'none'");
       res.setHeader('x-frame-options', 'DENY');
     }

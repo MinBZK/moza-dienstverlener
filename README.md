@@ -28,7 +28,7 @@ Open daarna http://127.0.0.1:3000. Je komt op de startpagina. Voor een gebouwde 
 | `/procesapplicatie/index.html` | BLD portaal gebruikers: btw-aangifte doen als ondernemer (roept onder water de procesapplicatie aan) |
 | `/procesapplicatie/werklijst.html` | Ambtenaar portaal: werklijst btw-aangiften (roept onder water de procesapplicatie aan) |
 | `/instellingen.html` | Adressen van magazijn en NMC, zonder of met FSC |
-| `/nmc/notificaties`, `/nmc/wijzigingen`, `/nmc/webhook`, `/nmc/notifynl-callback`, `/nmc/fsc`, `/nmc/use-cases` | De API van de NMC met de hand testen; zie [NMC testen](#nmc-testen) |
+| `/nmc` (eerste tab), `/nmc/notificaties`, `/nmc/wijzigingen`, `/nmc/webhook`, `/nmc/notifynl-callback`, `/nmc/fsc`, `/nmc/use-cases` | De API van de NMC met de hand testen; zie [NMC testen](#nmc-testen) |
 | `/health` | Gezondheid van de server, zonder inlog |
 
 De kaarten "Live demo" in de presentatie:
@@ -144,16 +144,17 @@ Terug zonder FSC: `NMC_MODUS=direct` en `NMC_URL`.
 
 ## NMC testen
 
-Onder `/nmc/` staat een testsectie met zes tabs. De tab [Use cases](#use-cases) voert een hele notificatie uit. Elke andere tab stuurt de aanroepen van een dienstverlener (of van NotifyNL) naar een gekozen NMC-omgeving en toont het verzoek, de status, de headers, de body, de duur en of de status klopt. De aanroepen komen uit de map `nmc` van de Bruno-collectie in moza-mock; waar die afwijkt van de OpenAPI-spec van de NMC, geldt de spec.
+Onder `/nmc` staat een testsectie met zes tabs. De tab [Use cases](#use-cases) voert een hele notificatie uit. Elke andere tab stuurt de aanroepen van een dienstverlener (of van NotifyNL) naar een gekozen NMC-omgeving en toont het verzoek, de status, de headers, de body, de duur en of de status klopt. De aanroepen komen uit de map `nmc` van de Bruno-collectie in moza-mock; waar die afwijkt van de OpenAPI-spec van de NMC, geldt de spec.
 
-Wisselen van tab laadt de pagina niet opnieuw. Ingevulde velden, resultaten en de gekozen omgeving blijven staan, en een aanroep die nog loopt, maakt zijn werk af. Een `notificatieId` of cursor uit de ene tab staat daarna ook in de velden van de andere tabs die ervan afhangen. Elke tab houdt zijn eigen adres, dus terug en vooruit in de browser wisselen ook van tab.
+Wisselen van tab laadt de pagina niet opnieuw. Ingevulde velden, resultaten en de gekozen omgeving blijven staan, en een aanroep die nog loopt, maakt zijn werk af. Een `notificatieId` of cursor uit de ene tab staat daarna ook in de velden van de andere tabs die ervan afhangen. Elke tab houdt zijn eigen adres, dus terug en vooruit in de browser wisselen ook van tab. `/nmc` toont de eerste tab.
 
 De sectie staat uit zolang `NMC_TEST_URL_PATROON` en `NMC_TEST_OMGEVINGEN` geen van beide zijn gezet; de rest van de app werkt dan zoals altijd. Staat ze aan, dan:
 
 - start de app alleen met `WACHTWOORD` en `TERUGMELDADRES`;
 - neemt `POST /events` alleen leveringen aan met een geldige handtekening van de NMC (de JWT uit de spec, gecontroleerd met de JWKS van de omgevingen die te kiezen zijn). Een andere levering krijgt 401, of 503 als geen enkele JWKS op te halen is;
 - schrijft de app elke aanroep en levering van de sectie als JSON-regel naar stdout, zonder de ingestelde geheimen en tokens. Van onbekende velden komt alleen de naam in het log. In vrije tekst, zoals `detail`, schermt de app e-mailadressen en nummers van 8 cijfers of meer af op patroon. Dat is geen garantie: een naam of een nummer in een andere vorm kan in het log blijven staan;
-- verbieden de pagina's onder `/nmc/` dat een andere site ze in een frame toont.
+- verwijst een adres van de sectie met een slash aan het eind, zoals `/nmc/` of `/nmc/webhook/`, met 308 door naar hetzelfde adres zonder slash. Een querystring blijft behouden;
+- verbieden `/nmc` en de pagina's eronder dat een andere site ze in een frame toont.
 
 Ontvangen events staan in het geheugen (maximaal 500) en zijn weg na een herstart. De laatste cursor en de ids bewaart de browser per omgeving.
 
