@@ -51,10 +51,30 @@ test('de pagina en haar stijl laden niets van een andere server', async () => {
 });
 
 test('de actieve tab is gemarkeerd met aria-current en onderstreept, niet alleen met kleur', async () => {
-  assert.match(await lees('src/nmc.ts'), /t === tab \? \{ 'aria-current': 'page' \}/);
+  assert.match(await lees('src/nmc.ts'), /setAttribute\('aria-current', 'page'\)/);
   const stijl = await lees('src/nmc.css');
   const gewoon = stijl.match(/\.nmc-navigatie a \{([^}]*)\}/)?.[1] ?? '';
   const actief = stijl.match(/\.nmc-navigatie a\[aria-current\] \{([^}]*)\}/)?.[1] ?? '';
   assert.match(gewoon, /text-decoration: none/);
   assert.match(actief, /text-decoration: underline/);
+});
+
+test('een tabwissel laadt de pagina niet en is te horen voor een schermlezer', async () => {
+  const scherm = await lees('src/nmc.ts');
+  assert.match(scherm, /wisseltOpPagina\(/);
+  assert.match(scherm, /addEventListener\('popstate'/);
+  assert.doesNotMatch(scherm, /location\.(assign|href =|reload)/);
+  assert.match(pagina, /<nldd-visually-hidden>\s*<p\s+id="tab-melding"\s+role="status"/);
+});
+
+test('hulp, webhook en het ophalen van events volgen de getoonde tab; alle tabs staan op de pagina', async () => {
+  const scherm = await lees('src/nmc.ts');
+  const toonTab = scherm.slice(scherm.indexOf('const toonTab'), scherm.indexOf('const wissel ='));
+  assert.match(toonTab, /#hulp'\)\.hidden = tab\.id !== 'notifynl-callback'/);
+  assert.match(toonTab, /#webhook'\)\.hidden = tab\.id !== 'webhook'/);
+  assert.match(toonTab, /if \(tab\.id === 'webhook'\) events\.aan\(\);\s*else events\.uit\(\);/);
+  assert.match(toonTab, /p\.hidden = id !== tab\.id/);
+  assert.doesNotMatch(scherm, /setInterval\(/, 'events gaan alleen via herhaal, met hoogstens één timer');
+  assert.match(scherm, /config\.aanroepen\.map\(\(a\) =>/, 'formulieren van alle tabs, niet alleen de getoonde');
+  assert.equal(scherm.match(/\/api\/nmc-test\/configuratie/g)?.length, 1, 'de configuratie wordt één keer opgehaald');
 });

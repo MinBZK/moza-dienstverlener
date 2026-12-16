@@ -146,6 +146,8 @@ Terug zonder FSC: `NMC_MODUS=direct` en `NMC_URL`.
 
 Onder `/nmc/` staat een testsectie met vijf tabs. Elke tab stuurt de aanroepen van een dienstverlener (of van NotifyNL) naar een gekozen NMC-omgeving en toont het verzoek, de status, de headers, de body, de duur en of de status klopt. De aanroepen komen uit de map `nmc` van de Bruno-collectie in moza-mock; waar die afwijkt van de OpenAPI-spec van de NMC, geldt de spec.
 
+Wisselen van tab laadt de pagina niet opnieuw. Ingevulde velden, resultaten en de gekozen omgeving blijven staan, en een aanroep die nog loopt, maakt zijn werk af. Een `notificatieId` of cursor uit de ene tab staat daarna ook in de velden van de andere tabs die ervan afhangen. Elke tab houdt zijn eigen adres, dus terug en vooruit in de browser wisselen ook van tab.
+
 De sectie staat uit zolang `NMC_TEST_URL_PATROON` en `NMC_TEST_OMGEVINGEN` geen van beide zijn gezet; de rest van de app werkt dan zoals altijd. Staat ze aan, dan:
 
 - start de app alleen met `WACHTWOORD` en `TERUGMELDADRES`;

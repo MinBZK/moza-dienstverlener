@@ -3,6 +3,7 @@ import { bijVersturen, element, waarde, zetWaarde } from './gedeeld.ts';
 import type { Aanroep, Tab, WaardeNaam, Waarden } from '../nmc/aanroepen.ts';
 import { bewaar, vulBodyIn, vulQueryIn } from '../nmc/invullen.ts';
 import type { Lijststand } from '../nmc/omgevingslijst.ts';
+import { herhaal, maakTabwissel, tabPad, wisseltOpPagina } from '../nmc/tabwissel.ts';
 import type { OntvangenEvent, Uitkomst } from '../nmc/sectie.ts';
 
 type Omgeving = { id: string; naam: string; nmcUrl: string; verbinding: string; beschikbaar?: boolean };
@@ -239,13 +240,6 @@ async function start(): Promise<void> {
   if (!antwoord.ok) throw new Error(`De server gaf ${antwoord.status}.`);
   const config = (await antwoord.json()) as Configuratie;
 
-  const tab = config.tabs.find((t) => location.pathname === `/nmc/${t.id}`) ?? config.tabs[0];
-  document.title = `${tab.titel} · NMC testen · TestDienstverlener`;
-  element<HTMLElement>('#kop').textContent = `NMC testen: ${tab.titel}`;
-  element<HTMLElement>('#uitleg').textContent = tab.uitleg;
-  element<HTMLElement>('#tabs').append(...config.tabs.map((t) =>
-    maak('li', {}, maak('a', { href: `/nmc/${t.id}`, ...(t === tab ? { 'aria-current': 'page' } : {}) }, t.titel))));
-
   const keuze = element<HTMLSelectElement>('#omgeving');
   vulKeuze(keuze, config.omgevingen, localStorage.getItem('nmc-test-omgeving'));
   const huidige = () => config.omgevingen.find((o) => o.id === keuze.value)!;
@@ -256,10 +250,16 @@ async function start(): Promise<void> {
       `SELECT p.id AS poging_id, p.notify_id\nFROM poging p JOIN notificatie n ON n.id = p.notificatie_id\nWHERE n.id = '${id}' ORDER BY p.nummer DESC LIMIT 1;`;
   };
 
-  const formulieren = config.aanroepen.filter((a) => a.tab === tab.id).map((a) =>
-    maakFormulier(a, huidige, (gewijzigd) => {
+  // Alle tabs staan op de pagina; een wissel verbergt de andere, zodat invoer, uitkomsten en lopende aanroepen blijven.
+  const formulieren = config.aanroepen.map((a) => ({
+    tab: a.tab,
+    ...maakFormulier(a, huidige, (gewijzigd) => {
       for (const f of formulieren) f.vul(gewijzigd);
-    }));
+      toonPoging();
+    }),
+  }));
+  const panelen = new Map(config.tabs.map((t) =>
+    [t.id, maak('nldd-container', { gap: '24' }, ...formulieren.filter((f) => f.tab === t.id).map((f) => f.el))]));
 
   const toonOmgeving = () => {
     const o = huidige();
@@ -271,7 +271,7 @@ async function start(): Promise<void> {
       f.vul();
     }
   };
-  element<HTMLElement>('#aanroepen').append(...formulieren.map((f) => f.el));
+  element<HTMLElement>('#aanroepen').append(...panelen.values());
   keuze.addEventListener('change', toonOmgeving);
   element<HTMLElement>('#omgeving-veld').hidden = false;
   toonLijststand(config.lijst);
@@ -296,15 +296,51 @@ async function start(): Promise<void> {
       ververs.removeAttribute('loading');
     }
   });
-  element<HTMLElement>('#hulp').hidden = tab.id !== 'notifynl-callback';
   toonOmgeving();
 
-  if (tab.id === 'webhook') {
-    element<HTMLElement>('#webhook-adres').textContent = config.webhookUrl;
-    element<HTMLElement>('#webhook').hidden = false;
-    await verversEvents();
-    setInterval(() => void verversEvents(), 3000);
+  element<HTMLElement>('#webhook-adres').textContent = config.webhookUrl;
+  koppelTabs(config.tabs, panelen, herhaal(() => void verversEvents(), 3000));
+}
+
+function koppelTabs(tabs: Tab[], panelen: Map<string, HTMLElement>, events: ReturnType<typeof herhaal>): void {
+  const links = new Map(tabs.map((t) => [t.id, maak('a', { href: tabPad(t) }, t.titel)]));
+  element<HTMLElement>('#tabs').append(...[...links.values()].map((a) => maak('li', {}, a)));
+
+  let eerste = true;
+  const toonTab = (tab: Tab) => {
+    document.title = `${tab.titel} · NMC testen · TestDienstverlener`;
+    element<HTMLElement>('#kop').textContent = `NMC testen: ${tab.titel}`;
+    element<HTMLElement>('#uitleg').textContent = tab.uitleg;
+    for (const [id, a] of links) {
+      if (id === tab.id) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
+    }
+    for (const [id, p] of panelen) p.hidden = id !== tab.id;
+    element<HTMLElement>('#hulp').hidden = tab.id !== 'notifynl-callback';
+    element<HTMLElement>('#webhook').hidden = tab.id !== 'webhook';
+    if (tab.id === 'webhook') events.aan();
+    else events.uit();
+    if (eerste) {
+      eerste = false;
+      return;
+    }
+    // Stond de focus in wat nu verborgen is, dan gaat hij naar de kop in plaats van verloren.
+    const focus = document.activeElement;
+    if (!focus || focus === document.body || focus.closest('[hidden]')) element<HTMLElement>('#kop').focus();
+    element<HTMLElement>('#tab-melding').textContent = `${tab.titel} getoond`;
+  };
+  const wissel = maakTabwissel(tabs, toonTab, {
+    pad: () => location.pathname,
+    push: (pad) => history.pushState(null, '', pad),
+  });
+  for (const [id, a] of links) {
+    a.addEventListener('click', (e) => {
+      if (!wisseltOpPagina(e)) return;
+      e.preventDefault();
+      wissel.kies(id);
+    });
   }
+  addEventListener('popstate', () => wissel.adresGewijzigd());
 }
 
 start().catch((e: unknown) => {

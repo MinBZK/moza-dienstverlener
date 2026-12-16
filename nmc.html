@@ -38,11 +38,20 @@
             slot="header"
             size="display-3"
           >
-            <h1 id="kop">NMC testen</h1>
+            <h1
+              id="kop"
+              tabindex="-1"
+            >NMC testen</h1>
           </nldd-title>
           <nldd-rich-text>
             <p id="uitleg"></p>
           </nldd-rich-text>
+          <nldd-visually-hidden>
+            <p
+              id="tab-melding"
+              role="status"
+            ></p>
+          </nldd-visually-hidden>
           <nldd-spacer size="16"></nldd-spacer>
           <nldd-banner
             id="melding"
