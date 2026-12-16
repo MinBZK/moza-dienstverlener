@@ -33,7 +33,19 @@ type Instellingen = {
   demoEmailAan: boolean;
   // Adressen die de presentatie, het scenario en de portalen gebruiken.
   presentatie: Presentatieadressen;
+  // Sjabloon (berichtType in de NMC) per echte e-mail in de presentatie.
+  sjablonen: Sjablonen;
+  // Voornaam voor sjablonen die erom vragen (Demo template); gaat mee als berichtgegevens.voornaam.
+  demoVoornaam: string;
 };
+
+type Sjablonen = {
+  herinnering: string; // dia 6, herinnering btw-aangifte
+  magazijn: string; // dia 9, besluit nog niet gelezen
+};
+
+// Sjablonen die om een voornaam vragen (berichtgegevens.voornaam); zonder geeft de NMC een fout.
+const sjablonenMetVoornaam = ['Demo template'];
 
 type Presentatieadressen = {
   bldMagazijn: string; // magazijn B (Belastingdienst), tot en met /api/v1
@@ -72,6 +84,13 @@ const startPresentatie: Presentatieadressen = {
   directory: process.env.DIRECTORY_URL || 'https://fsc-directory-ui.shared-demo.fieldlab2026.nl/participants#search',
 };
 
+// Startwaarden van de sjablonen: omgevingsvariabele, anders de sjablonen van het fieldlab.
+// Een leeg veld op de pagina Instellingen zet het sjabloon terug op deze startwaarde.
+const startSjablonen: Sjablonen = {
+  herinnering: process.env.DEMO_SJABLOON_HERINNERING || 'Herinnering-Fieldlab',
+  magazijn: process.env.DEMO_SJABLOON_MAGAZIJN || 'Magazijn-Fieldlab',
+};
+
 // Startwaarden uit omgevingsvariabelen; een bewaard instellingenbestand gaat voor.
 const instellingen: Instellingen = {
   outwayAdres: process.env.OUTWAY_URL ?? '',
@@ -92,6 +111,8 @@ const instellingen: Instellingen = {
   demoEmail: process.env.DEMO_EMAIL ?? '',
   demoEmailAan: process.env.DEMO_EMAIL_AAN !== 'nee',
   presentatie: { ...startPresentatie },
+  sjablonen: { ...startSjablonen },
+  demoVoornaam: process.env.DEMO_VOORNAAM ?? '',
 };
 
 function neemOver(doel: Instellingen, bron: Partial<Instellingen> | undefined): void {
@@ -110,6 +131,18 @@ function neemOver(doel: Instellingen, bron: Partial<Instellingen> | undefined): 
   // Leeg laten = niet wijzigen (de pagina Instellingen toont het adres niet).
   if (typeof bron.demoEmail === 'string' && bron.demoEmail.trim()) doel.demoEmail = bron.demoEmail.trim();
   if (typeof bron.demoEmailAan === 'boolean') doel.demoEmailAan = bron.demoEmailAan;
+  // Sjablonen: leeg = terug naar de startwaarde; een naam van hooguit 100 tekens.
+  const s = bron.sjablonen;
+  if (s && typeof s === 'object') {
+    for (const sleutel of Object.keys(startSjablonen) as (keyof Sjablonen)[]) {
+      const w = s[sleutel];
+      if (typeof w !== 'string') continue;
+      const naam = w.trim();
+      if (!naam) doel.sjablonen[sleutel] = startSjablonen[sleutel];
+      else if (naam.length <= 100) doel.sjablonen[sleutel] = naam;
+    }
+  }
+  if (typeof bron.demoVoornaam === 'string' && bron.demoVoornaam.trim().length <= 100) doel.demoVoornaam = bron.demoVoornaam.trim();
   // Presentatie-adressen: leeg = terug naar de startwaarde; alleen http(s) telt.
   const p = bron.presentatie;
   if (p && typeof p === 'object') {
@@ -127,7 +160,7 @@ function neemOver(doel: Instellingen, bron: Partial<Instellingen> | undefined): 
 // Met de startwaarden van de presentatie-adressen, voor de hulptekst op de pagina Instellingen.
 function openbaar(i: Instellingen) {
   const { demoEmail, ...rest } = i;
-  return { ...rest, demoEmailIngesteld: demoEmail !== '', presentatieStart: startPresentatie };
+  return { ...rest, demoEmailIngesteld: demoEmail !== '', presentatieStart: startPresentatie, sjablonenStart: startSjablonen };
 }
 
 // E-mailadres in het logboek afschermen: c•••@domein.nl
@@ -621,11 +654,10 @@ async function verwerkApi(req: IncomingMessage, res: ServerResponse, pad: string
   }
 
   // Echte e-mail op het moment van de pop-up in de presentatie. De browser kiest alleen het
-  // moment; het e-mailadres en het berichttype (sjabloon in de NMC) bepaalt de server.
+  // moment; het e-mailadres en het berichttype (sjabloon in de NMC, pagina Instellingen) bepaalt de server.
   if (pad === '/api/demo-melding' && methode === 'POST') {
-    const sjablonen: Record<string, string> = { herinnering: 'Herinnering-Fieldlab', magazijn: 'Magazijn-Fieldlab' };
     const { soort } = ((await leesBody(req)) ?? {}) as { soort?: string };
-    const berichtType = soort ? sjablonen[soort] : undefined;
+    const berichtType = soort === 'herinnering' || soort === 'magazijn' ? instellingen.sjablonen[soort] : undefined;
     if (!berichtType) {
       stuurJson(res, 400, { fout: 'Onbekende soort. Kies herinnering of magazijn.' });
       return true;
@@ -644,14 +676,18 @@ async function verwerkApi(req: IncomingMessage, res: ServerResponse, pad: string
     // De herinnering komt van de procesapplicatie en volgt de NMC-instelling (zonder of met FSC).
     // De melding na het magazijn gaat naar NMC zonder FSC als dat is ingesteld, anders ook
     // volgens de NMC-instelling (op Fundament is de NMC alleen via FSC bereikbaar).
-    laatsteDemoMelding[soort as string] = nu;
     const nmc: Dienst = soort === 'magazijn' ? nmcVoorPresentatie() : instellingen.nmc;
-    const mist = ontbreekt(nmc) ?? (instellingen.demoEmail ? null : 'het e-mailadres voor de demo');
+    const mist = ontbreekt(nmc)
+      ?? (instellingen.demoEmail ? null : 'het e-mailadres voor de demo')
+      ?? (sjablonenMetVoornaam.includes(berichtType) && !instellingen.demoVoornaam ? `de voornaam voor de demo (sjabloon ${berichtType} vraagt erom)` : null);
     if (mist) {
       stuurJson(res, 409, { fout: `Voor de echte e-mail ontbreekt nog ${mist}.` });
       return true;
     }
     const body: Record<string, unknown> = { emailAdres: instellingen.demoEmail, berichtType };
+    if (instellingen.demoVoornaam) body.berichtgegevens = { voornaam: instellingen.demoVoornaam };
+    // Pas nu onthouden: een poging die stuk liep op een ontbrekende instelling mag meteen opnieuw.
+    laatsteDemoMelding[soort as string] = nu;
     if (instellingen.terugmeldadres) body.callbackUrl = `${zonderSlash(instellingen.terugmeldadres)}/events`;
     stuurJson(res, 200, await doorsturen('notificatie', nmc, '/api/nmc/v1/decentraal/notificaties', body));
     return true;

@@ -19,7 +19,20 @@ export type Instellingen = {
   // Adressen voor de presentatie, het scenario en de portalen, met hun startwaarden.
   presentatie: Presentatieadressen;
   presentatieStart?: Presentatieadressen;
+  // Sjabloon (berichtType in de NMC) per echte e-mail in de presentatie, met de startwaarden.
+  sjablonen: Sjablonen;
+  sjablonenStart?: Sjablonen;
+  demoVoornaam: string;
 };
+
+export type Sjablonen = {
+  herinnering: string;
+  magazijn: string;
+};
+
+// Sjablonen die de NMC kent (BerichtType.java in moza-notificatiemanagementcomponent).
+// De twee Fieldlab-sjablonen staan alleen in de NMC-versie voor het fieldlab.
+export const bekendeSjablonen = ['Herinnering-Fieldlab', 'Magazijn-Fieldlab', 'Demo template', 'Stuurgroep Agenda'];
 
 export type Presentatieadressen = {
   bldMagazijn: string;

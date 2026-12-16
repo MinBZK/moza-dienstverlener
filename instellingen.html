@@ -273,7 +273,39 @@
                   name="demoEmail"
                   type="email"
                 ></nldd-text-field>
-                <nldd-form-field-help-text>Op dia 6 (herinnering btw-aangifte) en dia 9 (besluit nog niet gelezen) gaat een echte e-mail via de NMC naar dit adres, met de sjablonen Herinnering-Fieldlab en Magazijn-Fieldlab. Het adres moet op de gastenlijst van NotifyNL staan. De pagina toont het adres niet. <span id="demo-email-status"></span></nldd-form-field-help-text>
+                <nldd-form-field-help-text>Op dia 6 (herinnering btw-aangifte) en dia 9 (besluit nog niet gelezen) gaat een echte e-mail via de NMC naar dit adres, met de sjablonen hieronder. Het adres moet op de gastenlijst van NotifyNL staan. De pagina toont het adres niet. <span id="demo-email-status"></span></nldd-form-field-help-text>
+              </nldd-form-field>
+              <nldd-form-field label="Sjabloon dia 6 (herinnering btw-aangifte)">
+                <nldd-combo-box
+                  name="sjabloonHerinnering"
+                  accessible-label="Sjabloon dia 6 (herinnering btw-aangifte)"
+                  allow-custom
+                  no-spellcheck
+                >
+                  <nldd-menu data-sjablonen></nldd-menu>
+                </nldd-combo-box>
+                <nldd-form-field-help-text>Het berichttype in de NMC. Kies er een of typ een andere naam. Standaard: <span data-sjabloon-start="herinnering"></span></nldd-form-field-help-text>
+              </nldd-form-field>
+              <nldd-form-field label="Sjabloon dia 9 (besluit nog niet gelezen)">
+                <nldd-combo-box
+                  name="sjabloonMagazijn"
+                  accessible-label="Sjabloon dia 9 (besluit nog niet gelezen)"
+                  allow-custom
+                  no-spellcheck
+                >
+                  <nldd-menu data-sjablonen></nldd-menu>
+                </nldd-combo-box>
+                <nldd-form-field-help-text>Standaard: <span data-sjabloon-start="magazijn"></span>. De sjablonen Herinnering-Fieldlab en Magazijn-Fieldlab staan alleen in de NMC-versie voor het fieldlab; Demo template en Stuurgroep Agenda staan in elke NMC.</nldd-form-field-help-text>
+              </nldd-form-field>
+              <nldd-form-field
+                label="Voornaam voor de demo"
+                optional
+              >
+                <nldd-text-field
+                  name="demoVoornaam"
+                  type="text"
+                ></nldd-text-field>
+                <nldd-form-field-help-text>Gaat mee in de e-mail (berichtgegevens.voornaam). Nodig voor Demo template; zonder voornaam geeft de NMC daar een fout.</nldd-form-field-help-text>
               </nldd-form-field>
             </nldd-form-section>
 
