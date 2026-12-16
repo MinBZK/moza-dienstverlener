@@ -23,6 +23,16 @@ export type Instellingen = {
   sjablonen: Sjablonen;
   sjablonenStart?: Sjablonen;
   demoVoornaam: string;
+  // Adressen van het logboek dataverwerkingen per bron; leeg = afgeleid (ldvAfgeleid).
+  ldv: Ldvadressen;
+  ldvAfgeleid?: Ldvadressen;
+};
+
+export type Ldvadressen = {
+  nmc: string;
+  bldMagazijn: string;
+  rvoMagazijn: string;
+  bus: string;
 };
 
 export type Sjablonen = {
