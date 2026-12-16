@@ -24,7 +24,7 @@
             <h1>Instellingen</h1>
           </nldd-title>
           <nldd-rich-text>
-            <p>Kies per dienst hoe de mock hem aanroept: zonder FSC, rechtstreeks naar de dienst, of met FSC, via de eigen Outway van de mock. De instellingen worden bewaard in instellingen.json in de projectmap.</p>
+            <p>Bovenaan de adressen die de presentatie, het scenario en de portalen gebruiken. Daaronder per dienst hoe de mock hem aanroept: zonder FSC, rechtstreeks naar de dienst, of met FSC, via de eigen Outway van de mock. De instellingen worden bewaard in instellingen.json in de projectmap.</p>
           </nldd-rich-text>
           <nldd-spacer size="16"></nldd-spacer>
           <nldd-banner
@@ -41,8 +41,52 @@
             name="instellingen"
           >
             <nldd-form-section
+              text="Adressen voor de presentatie"
+              supporting-text="Voor de presentatie, het scenario btw-aangifte en de portalen. Laat je een veld leeg, dan geldt weer het standaardadres."
+            >
+              <nldd-form-field label="Magazijn B (Belastingdienst)">
+                <nldd-text-field
+                  name="presentatieBldMagazijn"
+                  type="url"
+                ></nldd-text-field>
+                <nldd-form-field-help-text>Tot en met /api/v1. Hier plaatst de presentatie het besluit. Standaard: <span data-start="bldMagazijn"></span></nldd-form-field-help-text>
+              </nldd-form-field>
+              <nldd-form-field label="Magazijn A (RVO)">
+                <nldd-text-field
+                  name="presentatieRvoMagazijn"
+                  type="url"
+                ></nldd-text-field>
+                <nldd-form-field-help-text>Tot en met /api/v1. Alleen lezen, voor de berichtenbox. Standaard: <span data-start="rvoMagazijn"></span></nldd-form-field-help-text>
+              </nldd-form-field>
+              <nldd-form-field label="Berichtenuitvraag (BUS)">
+                <nldd-text-field
+                  name="presentatieBus"
+                  type="url"
+                ></nldd-text-field>
+                <nldd-form-field-help-text>Tot en met /api/v1. Hier halen de portalen de berichten op. Standaard: <span data-start="bus"></span></nldd-form-field-help-text>
+              </nldd-form-field>
+              <nldd-form-field
+                label="NMC zonder FSC"
+                optional
+              >
+                <nldd-text-field
+                  name="presentatieNmc"
+                  type="url"
+                ></nldd-text-field>
+                <nldd-form-field-help-text>Zonder pad. Voor de e-mail na het plaatsen in het magazijn en voor het logboek dataverwerkingen. Leeg: de keuze bij NMC hieronder, zonder of met FSC. De herinnering volgt altijd de keuze bij NMC.</nldd-form-field-help-text>
+              </nldd-form-field>
+              <nldd-form-field label="Pagina van de FSC-directory">
+                <nldd-text-field
+                  name="presentatieDirectory"
+                  type="url"
+                ></nldd-text-field>
+                <nldd-form-field-help-text>Staat op dia 4 in de presentatie. Standaard: <span data-start="directory"></span></nldd-form-field-help-text>
+              </nldd-form-field>
+            </nldd-form-section>
+
+            <nldd-form-section
               text="Berichtenmagazijn"
-              supporting-text="Voor het plaatsen van berichten."
+              supporting-text="Voor het plaatsen van berichten op het werkscherm."
             >
               <nldd-form-field label="Verbinding">
                 <nldd-segmented-control
@@ -108,7 +152,7 @@
 
             <nldd-form-section
               text="NMC"
-              supporting-text="Voor het sturen van notificaties."
+              supporting-text="Voor het sturen van notificaties, op het werkscherm en voor de herinnering in de presentatie."
             >
               <nldd-form-field label="Verbinding">
                 <nldd-segmented-control
@@ -205,6 +249,22 @@
             </nldd-form-section>
 
             <nldd-form-section text="Echte e-mail in de presentatie">
+              <nldd-form-field label="Echte e-mails versturen">
+                <nldd-segmented-control
+                  name="demoEmailAan"
+                  value="aan"
+                >
+                  <nldd-segmented-control-item
+                    value="aan"
+                    text="Aan"
+                  ></nldd-segmented-control-item>
+                  <nldd-segmented-control-item
+                    value="uit"
+                    text="Uit"
+                  ></nldd-segmented-control-item>
+                </nldd-segmented-control>
+                <nldd-form-field-help-text>Staat dit uit, dan verschijnt de pop-up in de presentatie wel, maar gaat er geen e-mail weg.</nldd-form-field-help-text>
+              </nldd-form-field>
               <nldd-form-field
                 label="E-mailadres voor de demo"
                 optional
@@ -213,7 +273,7 @@
                   name="demoEmail"
                   type="email"
                 ></nldd-text-field>
-                <nldd-form-field-help-text>Op dia 8 (herinnering btw-aangifte) en dia 10 (besluit nog niet gelezen) gaat een echte e-mail via de NMC naar dit adres, met de sjablonen Herinnering-Fieldlab en Magazijn-Fieldlab. Het adres moet op de gastenlijst van NotifyNL staan. De pagina toont het adres niet. <span id="demo-email-status"></span></nldd-form-field-help-text>
+                <nldd-form-field-help-text>Op dia 6 (herinnering btw-aangifte) en dia 9 (besluit nog niet gelezen) gaat een echte e-mail via de NMC naar dit adres, met de sjablonen Herinnering-Fieldlab en Magazijn-Fieldlab. Het adres moet op de gastenlijst van NotifyNL staan. De pagina toont het adres niet. <span id="demo-email-status"></span></nldd-form-field-help-text>
               </nldd-form-field>
             </nldd-form-section>
 
