@@ -3280,38 +3280,6 @@ html:not(.js) {
 <main class="deck" tabindex="-1">
   <div class="stage">
 
-<!-- ===== Start ===== -->
-<section class="slide" aria-roledescription="dia" aria-label="Start">
-  <p class="overline">MijnOverheid Zakelijk · Fieldlab Soevereine basis</p>
-  <h1 class="title">Fundament Dienstverlener</h1>
-  <p class="lead">Presentatie en werkende demo van het Fieldlab Soevereine basis.</p>
-  <ul class="start-keuzes">
-    <li class="card start-kaart">
-      <h3>Presentatie</h3>
-      <p>Het verhaal van het fieldlab, met de live demo op de dia's.</p>
-      <a class="start-knop" href="#/2">Open de presentatie &rsaquo;</a>
-    </li>
-    <li class="card start-kaart">
-      <h3>Scenario btw-aangifte</h3>
-      <p>Aangifte, beschikking en plaatsen in het magazijn van de Belastingdienst, met een losse notificatie.</p>
-      <a class="start-knop" href="/scenario.html" target="_blank" rel="noopener">Start het scenario &rsaquo;</a>
-    </li>
-    <li class="card start-kaart">
-      <h3>Portaal-mock</h3>
-      <p>Berichten bekijken zoals de ondernemer of burger ze ziet.</p>
-      <a class="start-knop" href="/portaal.html" target="_blank" rel="noopener">Open het portaal &rsaquo;</a>
-    </li>
-    <li class="card start-kaart">
-      <h3>Werkscherm</h3>
-      <p>Losse berichten plaatsen en notificaties sturen, met logboek.</p>
-      <a class="start-knop" href="/werkscherm.html" target="_blank" rel="noopener">Open het werkscherm &rsaquo;</a>
-    </li>
-  </ul>
-  <p class="start-voet"><a href="/instellingen.html" target="_blank" rel="noopener">Instellingen</a> · adressen van magazijn en NMC, zonder of met FSC
-    · <button type="button" class="email-schakelaar" id="email-schakelaar" aria-pressed="false">Echte e-mails: &hellip;</button></p>
-  <aside class="notes"><p>Startdia: overzicht van de demo-omgevingen, gelijk aan de startpagina van de app (/). "Open de presentatie" gaat naar de volgende dia; de andere links openen in een nieuw tabblad.</p></aside>
-</section>
-
 <!-- ===== Titel ===== -->
 <section class="slide" aria-roledescription="dia" aria-label="Titel">
   <div style="display:flex;align-items:center;gap:1.2cqw">
@@ -3321,6 +3289,7 @@ html:not(.js) {
   <h1 class="title title-hero" style="white-space:nowrap;font-size:4.6cqw">MOZa en RINIS op het Fieldlab</h1>
   <p class="lead lead-hero">Het fundament in de praktijk</p>
   <p class="lead" style="font-size:1.4cqw;margin-top:1cqw">Woensdag 25 november 2026</p>
+  <p class="titel-acties"><a class="titel-instellingen" href="/instellingen.html" target="_blank" rel="noopener">Instellingen</a></p>
   <aside class="notes">
     <p>Bron: #1468 (Fieldlab Soevereine basis) en #1538 (een organisatie sluit met één plug-in een berichtenmagazijn aan op het stelsel).</p>
   </aside>
@@ -3590,8 +3559,8 @@ html:not(.js) {
     </div>
     <div class="ag-demo ag-demo--directory">
       <p class="ag-demo__bron">Directory op het fieldlab &middot; deelnemers</p>
-      <!-- DIRECTORY-URL: Directory op het fieldlab (cluster-a), pagina deelnemers (25 nov) -->
-      <iframe loading="lazy" src="https://directory-ui.cluster-a.fieldlab2026.nl/participants#search" title="Demo: OpenFSC Directory"></iframe>
+      <!-- DIRECTORY-URL: Directory op de gedeelde demo-omgeving van het fieldlab (shared-demo), pagina deelnemers -->
+      <iframe loading="lazy" src="https://fsc-directory-ui.shared-demo.fieldlab2026.nl/participants#search" title="Demo: OpenFSC Directory"></iframe>
     </div>
   </div>
   <aside class="notes"><p><strong>Samengevoegd met de dia "Een herinnering voor de btw-aangifte".</strong></p><p><strong>Gedachtegang</strong> De procesapplicatie signaleert dat de btw-aangifte uitblijft en wil een herinnering sturen. Alleen de procesapplicatie licht op; de verbinding met de notificatiedienst volgt op de volgende dia.</p><p><strong>Laat zien</strong> · demo: FSC-aansluiting</p><ol><li><strong>Verzoek</strong> De procesapplicatie vraagt de NMC om een e-mail naar de ondernemer.</li><li><strong>Via FSC</strong> Over de FSC-aansluiting, met een contract tussen beide partijen.</li><li><strong>NMC</strong> De notificatiedienst ontvangt het verzoek.</li></ol><p><strong>Achtergrond</strong></p>
@@ -36769,25 +36738,10 @@ window.fieldlabStappen = (() => {
   const rustig = matchMedia('(prefers-reduced-motion: reduce)');
   let timers = [], actief = null, fig = null;
   const later = (fn, ms) => timers.push(setTimeout(fn, ms));
-  // Echte e-mail via de NMC op hetzelfde moment als de pop-up (sjabloon kiest de server).
-  // herinnering = dia 8 (Herinnering-Fieldlab), bericht = dia 10 (Magazijn-Fieldlab).
+  // Echte e-mail via de NMC op hetzelfde moment als de pop-up (sjabloon kiest de server;
+  // aan of uit en het adres staan op de pagina Instellingen).
+  // herinnering = dia 6 (Herinnering-Fieldlab), bericht = dia 9 (Magazijn-Fieldlab).
   const SOORT = { herinnering: 'herinnering', bericht: 'magazijn' };
-  // Schakelaar op de startdia: echte e-mails aan of uit (bewaard op de server, standaard uit)
-  const schakelaar = document.getElementById('email-schakelaar');
-  function toonSchakelaar(aan, ingesteld) {
-    if (!schakelaar) return;
-    schakelaar.setAttribute('aria-pressed', String(!!aan));
-    schakelaar.textContent = 'Echte e-mails: ' + (aan ? 'aan' : 'uit') + (aan && !ingesteld ? ' (geen adres ingesteld)' : '');
-  }
-  if (schakelaar && !spreker) {
-    fetch('/api/instellingen').then(r => r.json()).then(i => toonSchakelaar(i.demoEmailAan, i.demoEmailIngesteld)).catch(() => { schakelaar.textContent = 'Echte e-mails: niet beschikbaar'; });
-    schakelaar.addEventListener('click', e => {
-      e.stopPropagation();
-      const aan = schakelaar.getAttribute('aria-pressed') !== 'true';
-      fetch('/api/demo-email-schakelaar', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ aan }) })
-        .then(r => r.json()).then(j => toonSchakelaar(j.aan, j.ingesteld)).catch(() => {});
-    });
-  }
   const laatst = {};
   function stuurEchteMail(slide) {
     const soort = SOORT[slide.dataset.melding];
@@ -37182,17 +37136,6 @@ window.fieldlabStappen = (() => {
 </style>
 
 <style>
-/* Startdia */
-.start-keuzes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.6cqw; margin: 2.4cqw 0 0; padding: 0; list-style: none; }
-.start-kaart { display: flex; flex-direction: column; gap: 0.8cqw; padding: 1.8cqw; }
-.start-kaart h3 { margin: 0; font-size: 1.9cqw; line-height: 1.15; }
-.start-kaart p { margin: 0; font-size: 1.3cqw; line-height: 1.4; flex: 1; }
-.start-knop { align-self: flex-start; padding: 0.7cqw 1.2cqw; border-radius: 0.5cqw; background: #154273; color: #fff; font-size: 1.2cqw; font-weight: 600; text-decoration: none; }
-.start-knop:focus-visible, .start-voet a:focus-visible { outline: 0.25cqw solid #ffb612; outline-offset: 0.2cqw; }
-.start-voet { margin: 1.8cqw 0 0; font-size: 1.2cqw; }
-.email-schakelaar { font: inherit; font-weight: 700; cursor: pointer; padding: 0.25cqw 0.9cqw; border-radius: 2cqw; border: 0.12cqw solid #8a94a3; background: #f1f5f9; color: #334155; }
-.email-schakelaar[aria-pressed="true"] { background: #39870c; border-color: #39870c; color: #fff; }
-.email-schakelaar:focus-visible { outline: 0.25cqw solid #ffb612; outline-offset: 0.2cqw; }
 </style>
 
 <style>
@@ -37343,5 +37286,28 @@ async function toonPdf(url, titel) {
 .ag-flow--uitleg .ag-num { background: #154273; border-color: #154273; color: #fff; font-size: 1.05cqw; }
 .ag-flow--uitleg .ag-num::before { content: none; }
 </style>
+
+<style>
+/* Knop Instellingen op de titeldia: adressen van de diensten, opent in een nieuw tabblad */
+.titel-acties { margin: 2.4cqw 0 0; }
+.titel-instellingen { display: inline-block; padding: 0.5cqw 1.1cqw; border: 0.12cqw solid currentColor; border-radius: 0.5cqw; color: inherit; font-size: 1.1cqw; font-weight: 600; text-decoration: none; }
+.titel-instellingen:hover { background: rgba(255, 255, 255, 0.12); }
+.titel-instellingen:focus-visible { outline: 0.25cqw solid #ffb612; outline-offset: 0.2cqw; }
+</style>
+
+<script>
+// Dia 4: het adres van de FSC-directory komt uit de pagina Instellingen.
+(() => {
+  const kader = document.querySelector('.ag-demo--directory iframe');
+  if (!kader) return;
+  fetch('/api/instellingen')
+    .then(r => (r.ok ? r.json() : null))
+    .then(i => {
+      const adres = i && i.presentatie && i.presentatie.directory;
+      if (adres && /^https?:\/\//.test(adres) && adres !== kader.getAttribute('src')) kader.src = adres;
+    })
+    .catch(() => {});
+})();
+</script>
 </body>
 </html>

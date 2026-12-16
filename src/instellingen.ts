@@ -6,7 +6,17 @@ import {
   waarde,
   zetWaarde,
   type Instellingen,
+  type Presentatieadressen,
 } from './gedeeld.ts';
+
+// Presentatie-adres en de naam van zijn veld (presentatieBldMagazijn enz.).
+const presentatieVelden: [keyof Presentatieadressen, string][] = [
+  ['bldMagazijn', 'presentatieBldMagazijn'],
+  ['rvoMagazijn', 'presentatieRvoMagazijn'],
+  ['bus', 'presentatieBus'],
+  ['nmc', 'presentatieNmc'],
+  ['directory', 'presentatieDirectory'],
+];
 
 type DienstNaam = 'magazijn' | 'nmc';
 type RadioVeld = HTMLElement & { checked?: boolean; value?: string };
@@ -80,9 +90,14 @@ function toon(i: Instellingen): void {
     kiesBron(dienst, i[dienst].directAdres);
     toonVelden(dienst);
   }
+  for (const [sleutel, naam] of presentatieVelden) zetWaarde(formulier, naam, i.presentatie?.[sleutel] ?? '');
+  for (const plek of formulier.querySelectorAll<HTMLElement>('[data-start]')) {
+    plek.textContent = i.presentatieStart?.[plek.dataset.start as keyof Presentatieadressen] ?? '';
+  }
   zetWaarde(formulier, 'outwayAdres', i.outwayAdres);
   zetWaarde(formulier, 'afzender', i.afzender);
   zetWaarde(formulier, 'terugmeldadres', i.terugmeldadres);
+  zetWaarde(formulier, 'demoEmailAan', i.demoEmailAan === false ? 'uit' : 'aan');
   zetWaarde(formulier, 'demoEmail', '');
   element<HTMLElement>('#demo-email-status').textContent = i.demoEmailIngesteld
     ? 'Ingesteld. Laat het veld leeg om het adres te houden.'
@@ -109,6 +124,8 @@ bijVersturen(formulier, async () => {
       afzender: waarde(formulier, 'afzender'),
       terugmeldadres: waarde(formulier, 'terugmeldadres'),
       demoEmail: waarde(formulier, 'demoEmail'),
+      demoEmailAan: waarde(formulier, 'demoEmailAan') !== 'uit',
+      presentatie: Object.fromEntries(presentatieVelden.map(([sleutel, naam]) => [sleutel, waarde(formulier, naam)])),
     }),
   });
   toon((await antwoord.json()) as Instellingen);

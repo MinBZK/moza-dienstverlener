@@ -29,8 +29,18 @@ type Instellingen = {
   terugmeldadres: string;
   // E-mailadres voor de echte e-mails in de presentatie (dia's met de pop-up). Staat op de gastenlijst van NotifyNL.
   demoEmail: string;
-  // Schakelaar op de startdia: staan de echte e-mails aan? Standaard aan (DEMO_EMAIL_AAN=nee: uit).
+  // Staan de echte e-mails aan? Standaard aan (DEMO_EMAIL_AAN=nee: uit).
   demoEmailAan: boolean;
+  // Adressen die de presentatie, het scenario en de portalen gebruiken.
+  presentatie: Presentatieadressen;
+};
+
+type Presentatieadressen = {
+  bldMagazijn: string; // magazijn B (Belastingdienst), tot en met /api/v1
+  rvoMagazijn: string; // magazijn A (RVO), tot en met /api/v1
+  bus: string; // berichtenuitvraag (BUS), tot en met /api/v1
+  nmc: string; // NMC zonder FSC, zonder pad; leeg = het adres bij NMC
+  directory: string; // pagina van de FSC-directory op dia 4
 };
 
 type Logregel = {
@@ -51,6 +61,17 @@ const maxLogregels = 100;
 // map op een cluster waar de rest van het bestandssysteem alleen-lezen is.
 const instellingenBestand = process.env.INSTELLINGEN_BESTAND || join(import.meta.dirname, 'instellingen.json');
 
+// Startwaarden van de presentatie-adressen: omgevingsvariabele, anders de gedeelde
+// demo-omgeving van het fieldlab (shared-demo). Een leeg veld op de pagina Instellingen
+// zet het adres terug op deze startwaarde.
+const startPresentatie: Presentatieadressen = {
+  bldMagazijn: process.env.BLD_MAGAZIJN_URL || 'https://fbs-berichtenmagazijn-b.shared-demo.fieldlab2026.nl/api/v1',
+  rvoMagazijn: process.env.RVO_MAGAZIJN_URL || 'https://fbs-berichtenmagazijn-a.shared-demo.fieldlab2026.nl/api/v1',
+  bus: process.env.BUS_URL || 'https://fbs-demo.shared-demo.fieldlab2026.nl/api/v1',
+  nmc: process.env.NMC_DIRECT_URL || '',
+  directory: process.env.DIRECTORY_URL || 'https://fsc-directory-ui.shared-demo.fieldlab2026.nl/participants#search',
+};
+
 // Startwaarden uit omgevingsvariabelen; een bewaard instellingenbestand gaat voor.
 const instellingen: Instellingen = {
   outwayAdres: process.env.OUTWAY_URL ?? '',
@@ -70,6 +91,7 @@ const instellingen: Instellingen = {
   terugmeldadres: process.env.TERUGMELDADRES ?? '',
   demoEmail: process.env.DEMO_EMAIL ?? '',
   demoEmailAan: process.env.DEMO_EMAIL_AAN !== 'nee',
+  presentatie: { ...startPresentatie },
 };
 
 function neemOver(doel: Instellingen, bron: Partial<Instellingen> | undefined): void {
@@ -88,12 +110,24 @@ function neemOver(doel: Instellingen, bron: Partial<Instellingen> | undefined): 
   // Leeg laten = niet wijzigen (de pagina Instellingen toont het adres niet).
   if (typeof bron.demoEmail === 'string' && bron.demoEmail.trim()) doel.demoEmail = bron.demoEmail.trim();
   if (typeof bron.demoEmailAan === 'boolean') doel.demoEmailAan = bron.demoEmailAan;
+  // Presentatie-adressen: leeg = terug naar de startwaarde; alleen http(s) telt.
+  const p = bron.presentatie;
+  if (p && typeof p === 'object') {
+    for (const sleutel of Object.keys(startPresentatie) as (keyof Presentatieadressen)[]) {
+      const w = p[sleutel];
+      if (typeof w !== 'string') continue;
+      const adres = w.trim();
+      if (!adres) doel.presentatie[sleutel] = startPresentatie[sleutel];
+      else if (/^https?:\/\/\S+$/.test(adres)) doel.presentatie[sleutel] = adres;
+    }
+  }
 }
 
 // Instellingen zoals de browser ze ziet: zonder het e-mailadres zelf, alleen of het is ingesteld.
-function openbaar(i: Instellingen): Omit<Instellingen, 'demoEmail'> & { demoEmailIngesteld: boolean } {
+// Met de startwaarden van de presentatie-adressen, voor de hulptekst op de pagina Instellingen.
+function openbaar(i: Instellingen) {
   const { demoEmail, ...rest } = i;
-  return { ...rest, demoEmailIngesteld: demoEmail !== '' };
+  return { ...rest, demoEmailIngesteld: demoEmail !== '', presentatieStart: startPresentatie };
 }
 
 // E-mailadres in het logboek afschermen: c•••@domein.nl
@@ -229,27 +263,32 @@ const ontvangerVorm = /^(BSN:[0-9]{9}|RSIN:[0-9]{9}|KVK:[0-9]{8}|OIN:[0-9]{20})$
 // Belastingdienst (magazijn B op het fieldlab). Het magazijn loopt op het fieldlab niet via FSC:
 // het scenario plaatst daarom altijd direct, wat er bij Instellingen ook staat. Alleen met
 // BLD_MAGAZIJN_MODUS=fsc gaat het via de eigen Outway (grant-hash van Instellingen, magazijn).
-const bldMagazijnAdres =
-  process.env.BLD_MAGAZIJN_URL ?? 'https://berichtenmagazijn-b.fbs.cluster-c.fieldlab2026.nl/api/v1';
+// Het adres staat bij Instellingen, Adressen voor de presentatie (startwaarde BLD_MAGAZIJN_URL).
+const bldMagazijnAdres = () => instellingen.presentatie.bldMagazijn;
 
 // Wanneer de echte e-mail per soort het laatst is verstuurd (tegen dubbele e-mails).
 const laatsteDemoMelding: Record<string, number> = {};
 
-// NMC op het fieldlab (Fundament, cluster-c), voor de directe melding na het magazijn.
-const nmcFieldlabAdres = 'https://nmc.cluster-c.fieldlab2026.nl';
+// NMC voor de melding na het magazijn en het logboek dataverwerkingen: het adres bij
+// Instellingen, Adressen voor de presentatie (NMC zonder FSC, startwaarde NMC_DIRECT_URL).
+// Leeg: de keuze bij NMC, zonder of met FSC (op Fundament via de eigen Outway).
+function nmcVoorPresentatie(): Dienst {
+  const direct = instellingen.presentatie.nmc;
+  return direct ? { modus: 'direct', directAdres: direct, grantHash: '', fscPad: '' } : instellingen.nmc;
+}
 
 // OIN van de Belastingdienst (stelseldocument van het fieldlab), als afzender van het besluit.
 const bldAfzender = process.env.BLD_AFZENDER_OIN ?? '00000001823288444000';
 function bldMagazijn(): Dienst {
   if (process.env.BLD_MAGAZIJN_MODUS === 'fsc') return { ...instellingen.magazijn, modus: 'fsc' };
-  return { modus: 'direct', directAdres: bldMagazijnAdres, grantHash: '', fscPad: '' };
+  return { modus: 'direct', directAdres: bldMagazijnAdres(), grantHash: '', fscPad: '' };
 }
 
 // Magazijn A (RVO) van het fieldlab: alleen lezen, voor de berichtenbox die beide magazijnen toont.
-const rvoMagazijnAdres =
-  process.env.RVO_MAGAZIJN_URL ?? 'https://berichtenmagazijn-a.fbs.cluster-c.fieldlab2026.nl/api/v1';
+// Het adres staat bij Instellingen, Adressen voor de presentatie (startwaarde RVO_MAGAZIJN_URL).
+const rvoMagazijnAdres = () => instellingen.presentatie.rvoMagazijn;
 function rvoMagazijn(): Dienst {
-  return { modus: 'direct', directAdres: rvoMagazijnAdres, grantHash: '', fscPad: '' };
+  return { modus: 'direct', directAdres: rvoMagazijnAdres(), grantHash: '', fscPad: '' };
 }
 
 // Leest en controleert de gegevens van de aangifte (uit een body of uit de zoekparameters).
@@ -308,13 +347,14 @@ async function ophalenUitMagazijn(req: IncomingMessage, res: ServerResponse, mag
 // Zoals moza-poc en moza-portaal: eerst een sessie (POST /sessies), dan een ophaalronde
 // (GET /berichten/_ophalen, Server-Sent Events), dan de lijst, de inhoud en de bijlagen.
 // De server houdt de sessie per ontvanger bij; de browser ziet het sessie-id niet.
-const busAdres = (process.env.BUS_URL ?? 'https://demo.fbs.cluster-c.fieldlab2026.nl/api/v1').replace(/\/$/, '');
+// Het adres staat bij Instellingen, Adressen voor de presentatie (startwaarde BUS_URL).
+const busAdres = () => zonderSlash(instellingen.presentatie.bus);
 const busSessies = new Map<string, string>();
 const busPaden = /^\/(ophalen|berichten(\/[\w-]+(\/bijlagen\/[\w-]+)?)?)$/;
 
 async function busSessie(ontvanger: string, nieuw = false): Promise<string> {
   if (!nieuw && busSessies.has(ontvanger)) return busSessies.get(ontvanger)!;
-  const antwoord = await fetch(`${busAdres}/sessies`, { method: 'POST', headers: { 'X-Ontvanger': ontvanger, accept: 'application/json' }, signal: AbortSignal.timeout(10_000) });
+  const antwoord = await fetch(`${busAdres()}/sessies`, { method: 'POST', headers: { 'X-Ontvanger': ontvanger, accept: 'application/json' }, signal: AbortSignal.timeout(10_000) });
   if (!antwoord.ok) throw new Error(`sessie starten gaf ${antwoord.status}`);
   const { sessieId } = (await antwoord.json()) as { sessieId?: string };
   if (!sessieId) throw new Error('sessie starten: geen sessieId');
@@ -324,7 +364,7 @@ async function busSessie(ontvanger: string, nieuw = false): Promise<string> {
 
 async function busFetch(ontvanger: string, pad: string, init: RequestInit = {}, ms = 15_000): Promise<Response> {
   const doe = async (sessie: string) =>
-    fetch(`${busAdres}${pad}`, { ...init, headers: { 'X-Ontvanger': ontvanger, 'X-Sessie': sessie, ...(init.headers as Record<string, string>) }, signal: AbortSignal.timeout(ms) });
+    fetch(`${busAdres()}${pad}`, { ...init, headers: { 'X-Ontvanger': ontvanger, 'X-Sessie': sessie, ...(init.headers as Record<string, string>) }, signal: AbortSignal.timeout(ms) });
   let antwoord = await doe(await busSessie(ontvanger));
   if (antwoord.status === 401) antwoord = await doe(await busSessie(ontvanger, true));
   return antwoord;
@@ -383,7 +423,7 @@ async function viaBus(req: IncomingMessage, res: ServerResponse, busPad: string)
     res.end(Buffer.from(await antwoord.arrayBuffer()));
   } catch (e) {
     const oorzaak = e instanceof Error ? (e.cause instanceof Error ? e.cause.message : e.message) : String(e);
-    stuurJson(res, 502, { fout: `De berichtenuitvraag is niet bereikbaar (${busAdres}): ${oorzaak}` });
+    stuurJson(res, 502, { fout: `De berichtenuitvraag is niet bereikbaar (${busAdres()}): ${oorzaak}` });
   }
 }
 
@@ -471,22 +511,29 @@ async function verwerkApi(req: IncomingMessage, res: ServerResponse, pad: string
     // Standaard de afgelopen 24 uur; de berichtenuitvraag heeft anders honderden regels.
     const periode = new URLSearchParams({ van: zoek.get('van') || new Date(Date.now() - 24 * 3600_000).toISOString() });
     const tot = zoek.get('tot'); if (tot) periode.set('tot', tot);
-    const nmcBasis = zonderSlash(process.env.NMC_DIRECT_URL || instellingen.nmc.directAdres || nmcFieldlabAdres);
+    // De NMC zonder of met FSC (dan via de eigen Outway, met de grant-hash als header).
+    const nmc = nmcVoorPresentatie();
+    const nmcMist = ontbreekt(nmc);
+    const nmcDoel = bestemming(nmc);
+    const nmcLogboek = `${zonderSlash(nmcDoel.adres)}/api/nmc/v1/logboek/verwerkingen`;
     // Elke dienst leest alleen zijn eigen logboek; de app voegt de lijsten samen.
-    const vragen: { url: string; header: string; over: string; organisatie: string }[] = [
-      { url: `${nmcBasis}/api/nmc/v1/logboek/verwerkingen`, header: betrokkene, over: betrokkene.split(':')[0], organisatie: 'Notificatiedienst (NMC)' },
-      { url: `${zonderSlash(bldMagazijnAdres)}/logboek/verwerkingen`, header: betrokkene, over: betrokkene.split(':')[0], organisatie: 'Belastingdienst (berichtenmagazijn)' },
-      { url: `${zonderSlash(rvoMagazijnAdres)}/logboek/verwerkingen`, header: betrokkene, over: betrokkene.split(':')[0], organisatie: 'RVO (berichtenmagazijn)' },
-      { url: `${busAdres}/logboek/verwerkingen`, header: betrokkene, over: betrokkene.split(':')[0], organisatie: 'Berichtenuitvraag (MijnOverheid Zakelijk)' },
+    type Vraag = { url: string; header: string; over: string; organisatie: string; koppen?: Record<string, string> };
+    const vragen: Vraag[] = [
+      { url: nmcLogboek, header: betrokkene, over: betrokkene.split(':')[0], organisatie: 'Notificatiedienst (NMC)', koppen: nmcDoel.headers },
+      { url: `${zonderSlash(bldMagazijnAdres())}/logboek/verwerkingen`, header: betrokkene, over: betrokkene.split(':')[0], organisatie: 'Belastingdienst (berichtenmagazijn)' },
+      { url: `${zonderSlash(rvoMagazijnAdres())}/logboek/verwerkingen`, header: betrokkene, over: betrokkene.split(':')[0], organisatie: 'RVO (berichtenmagazijn)' },
+      { url: `${busAdres()}/logboek/verwerkingen`, header: betrokkene, over: betrokkene.split(':')[0], organisatie: 'Berichtenuitvraag (MijnOverheid Zakelijk)' },
     ];
     // Decentrale notificaties staan in het logboek van de NMC onder het e-mailadres.
-    if (instellingen.demoEmail) vragen.push({ url: `${nmcBasis}/api/nmc/v1/logboek/verwerkingen`, header: `EMAIL:${instellingen.demoEmail}`, over: 'E-mailadres', organisatie: 'Notificatiedienst (NMC)' });
+    if (instellingen.demoEmail) vragen.push({ url: nmcLogboek, header: `EMAIL:${instellingen.demoEmail}`, over: 'E-mailadres', organisatie: 'Notificatiedienst (NMC)', koppen: nmcDoel.headers });
     const verwerkingen: Record<string, unknown>[] = [];
     const fouten: string[] = [];
-    await Promise.all(vragen.map(async (v) => {
+    // Zonder NMC-instelling de NMC overslaan, met een melding in plaats van een mislukte aanroep.
+    if (nmcMist) fouten.push(`Notificatiedienst (NMC): er ontbreekt nog ${nmcMist} (pagina Instellingen)`);
+    await Promise.all(vragen.filter((v) => !(nmcMist && v.url === nmcLogboek)).map(async (v) => {
       try {
         const a = await fetch(`${v.url}?${periode}`, {
-          headers: { 'X-Betrokkene': v.header, accept: 'application/json', traceparent: traceparent() },
+          headers: { 'X-Betrokkene': v.header, accept: 'application/json', traceparent: traceparent(), ...v.koppen },
           signal: AbortSignal.timeout(15_000),
         });
         if (!a.ok) { fouten.push(`${v.organisatie}: antwoord ${a.status}`); return; }
@@ -511,18 +558,11 @@ async function verwerkApi(req: IncomingMessage, res: ServerResponse, pad: string
     return true;
   }
 
-  if (pad === '/api/demo-email-schakelaar' && methode === 'PUT') {
-    const { aan } = ((await leesBody(req)) ?? {}) as { aan?: unknown };
-    if (typeof aan === 'boolean') {
-      instellingen.demoEmailAan = aan;
-      await writeFile(instellingenBestand, JSON.stringify(instellingen, null, 2) + '\n', 'utf8');
-    }
-    stuurJson(res, 200, { aan: instellingen.demoEmailAan, ingesteld: instellingen.demoEmail !== '' });
-    return true;
-  }
-
   if (pad === '/api/instellingen' && methode === 'PUT') {
+    const vorigeBus = instellingen.presentatie.bus;
     neemOver(instellingen, (await leesBody(req)) as Partial<Instellingen>);
+    // Sessies horen bij één berichtenuitvraag: bij een ander adres opnieuw beginnen.
+    if (instellingen.presentatie.bus !== vorigeBus) busSessies.clear();
     await writeFile(instellingenBestand, JSON.stringify(instellingen, null, 2) + '\n', 'utf8');
     stuurJson(res, 200, openbaar(instellingen));
     return true;
@@ -598,15 +638,14 @@ async function verwerkApi(req: IncomingMessage, res: ServerResponse, pad: string
     }
     if (!instellingen.demoEmailAan) {
       // Schakelaar staat uit: de pop-up verschijnt wel, maar er gaat geen e-mail weg.
-      stuurJson(res, 200, { overgeslagen: true, reden: 'Echte e-mails staan uit (schakelaar op de startdia).' });
+      stuurJson(res, 200, { overgeslagen: true, reden: 'Echte e-mails staan uit (pagina Instellingen).' });
       return true;
     }
-    // Zoals in de keten: de herinnering komt van de procesapplicatie en volgt de NMC-instelling
-    // (online via FSC); de melding na het magazijn gaat altijd direct, zonder FSC.
+    // De herinnering komt van de procesapplicatie en volgt de NMC-instelling (zonder of met FSC).
+    // De melding na het magazijn gaat naar NMC zonder FSC als dat is ingesteld, anders ook
+    // volgens de NMC-instelling (op Fundament is de NMC alleen via FSC bereikbaar).
     laatsteDemoMelding[soort as string] = nu;
-    const nmc: Dienst = soort === 'magazijn'
-      ? { modus: 'direct', directAdres: process.env.NMC_DIRECT_URL || instellingen.nmc.directAdres || nmcFieldlabAdres, grantHash: '', fscPad: '' }
-      : instellingen.nmc;
+    const nmc: Dienst = soort === 'magazijn' ? nmcVoorPresentatie() : instellingen.nmc;
     const mist = ontbreekt(nmc) ?? (instellingen.demoEmail ? null : 'het e-mailadres voor de demo');
     if (mist) {
       stuurJson(res, 409, { fout: `Voor de echte e-mail ontbreekt nog ${mist}.` });

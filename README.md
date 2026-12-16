@@ -51,7 +51,7 @@ Elke aanroep krijgt een `traceparent`. Wat het werkscherm verstuurt en ontvangt,
 
 ## Instellen
 
-Stel de adressen in op de pagina Instellingen of vooraf met omgevingsvariabelen. Instellingen die je op de pagina bewaart, komen in `instellingen.json` naast de app (niet in Git), of in het bestand uit `INSTELLINGEN_BESTAND`.
+Stel de adressen in op de pagina Instellingen of vooraf met omgevingsvariabelen. Instellingen die je op de pagina bewaart, komen in `instellingen.json` naast de app (niet in Git), of in het bestand uit `INSTELLINGEN_BESTAND`. De pagina opent ook met de knop Instellingen op de titeldia van de presentatie. Bovenaan staan de adressen voor de presentatie, het scenario en de portalen (magazijn B, magazijn A, berichtenuitvraag, NMC zonder FSC, FSC-directory); de omgevingsvariabelen hieronder zijn daarvan de startwaarden, en een leeg veld zet het adres terug op de startwaarde.
 
 | Variabele | Betekenis |
 | --- | --- |
@@ -60,7 +60,7 @@ Stel de adressen in op de pagina Instellingen of vooraf met omgevingsvariabelen.
 | `BLD_MAGAZIJN_MODUS` | `fsc`: het scenario plaatst via de eigen Outway. Standaard direct (zonder FSC), los van de keuze bij Instellingen |
 | `BLD_AFZENDER_OIN` | OIN van de Belastingdienst als afzender van het besluit (standaard `00000001823288444000`, uit het stelseldocument) |
 | `RVO_MAGAZIJN_URL` | Adres van magazijn A (RVO), alleen lezen voor de berichtenbox (standaard magazijn A op het fieldlab) |
-| `BUS_URL` | Adres van de berichtenuitvraag (BUS), tot en met `/api/v1` (standaard `https://demo.fbs.cluster-c.fieldlab2026.nl/api/v1`) |
+| `BUS_URL` | Adres van de berichtenuitvraag (BUS), tot en met `/api/v1` (standaard `https://fbs-demo.shared-demo.fieldlab2026.nl/api/v1`) |
 | `NMC_URL` | Adres van de NMC, zonder pad |
 | `MAGAZIJN_MODUS`, `NMC_MODUS` | `direct` (zonder FSC) of `fsc` (via de eigen Outway) |
 | `OUTWAY_URL`, `MAGAZIJN_GRANT_HASH`, `NMC_GRANT_HASH` | Voor de verbinding met FSC |
@@ -68,14 +68,15 @@ Stel de adressen in op de pagina Instellingen of vooraf met omgevingsvariabelen.
 | `NODE_EXTRA_CA_CERTS` | Extra CA's die Node vertrouwt. Met FSC: de internal-CA van de eigen peer(s), want de app praat over TLS met de Outway |
 | `AFZENDER_OIN` | OIN van de nagebootste dienstverlener (standaard `00000000000000100000`) |
 | `TERUGMELDADRES` | Adres waarop de NMC deze app bereikt; de app zet er `/events` achter |
-| `DEMO_EMAIL` | E-mailadres voor de echte e-mails in de presentatie (dia 8: sjabloon `Herinnering-Fieldlab`, dia 10: `Magazijn-Fieldlab`). Moet op de gastenlijst van NotifyNL staan. De app laat het adres niet zien en schermt het af in het logboek |
-| `NMC_DIRECT_URL` | Adres van de NMC voor de tweede e-mail in de presentatie (na het magazijn), die altijd zonder FSC gaat. Standaard het directe adres bij Instellingen, anders de NMC op het fieldlab |
+| `DEMO_EMAIL` | E-mailadres voor de echte e-mails in de presentatie (dia 6: sjabloon `Herinnering-Fieldlab`, dia 9: `Magazijn-Fieldlab`; aan of uit op de pagina Instellingen). Moet op de gastenlijst van NotifyNL staan. De app laat het adres niet zien en schermt het af in het logboek |
+| `NMC_DIRECT_URL` | Adres van de NMC zonder FSC voor de tweede e-mail in de presentatie (na het magazijn) en het logboek dataverwerkingen. Leeg (standaard): die volgen de NMC-instelling, zonder of met FSC |
+| `DIRECTORY_URL` | Pagina van de FSC-directory op dia 4 van de presentatie (standaard `https://fsc-directory-ui.shared-demo.fieldlab2026.nl/participants#search`) |
 | `DEMO_EMAIL_AAN` | `nee`: echte e-mails staan bij het starten uit. Standaard aan; aan- en uitzetten kan ook met de knop "Echte e-mails" op de startdia van de presentatie |
 | `WACHTWOORD`, `GEBRUIKER` | Zet de inlog aan (HTTP Basic). Zonder `WACHTWOORD` is er geen inlog. Gebruiker standaard `fieldlab`. `POST /events` blijft open voor de NMC |
 | `POORT`, `HOST` | Standaard `3000` en `127.0.0.1` |
 | `INSTELLINGEN_BESTAND` | Waar de pagina Instellingen bewaart. Standaard `instellingen.json` naast de app; zet het op een schrijfbare plek als het bestandssysteem van de container alleen-lezen is. De map moet bestaan |
 
-Adressen op het fieldlab (cluster-c): magazijn A (RVO) `https://berichtenmagazijn-a.fbs.cluster-c.fieldlab2026.nl/api/v1`, magazijn B (Belastingdienst) `https://berichtenmagazijn-b.fbs.cluster-c.fieldlab2026.nl/api/v1`, NMC `https://nmc.cluster-c.fieldlab2026.nl`.
+Adressen op de gedeelde demo-omgeving van het fieldlab (shared-demo): magazijn A (RVO) `https://fbs-berichtenmagazijn-a.shared-demo.fieldlab2026.nl/api/v1`, magazijn B (Belastingdienst) `https://fbs-berichtenmagazijn-b.shared-demo.fieldlab2026.nl/api/v1`. Een direct adres van de NMC is hier niet bekend; de NMC staat wel in de FSC-directory (`https://fsc-directory-ui.shared-demo.fieldlab2026.nl/participants`, dienst `nmc` van `00000000000000000050`).
 
 ## NMC aanroepen via FSC
 
