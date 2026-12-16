@@ -120,13 +120,13 @@ function maakFormulier(aanroep: Aanroep, huidige: () => Omgeving, naUitkomst: (g
   form.append(maak('nldd-form-actions', {}, maak('nldd-button-group', {}, knop)));
 
   const uitkomst = maak('nldd-container', { gap: '8' });
-  const el = maak('nldd-container', { gap: '16' },
+  const el = maak('nldd-card', {}, maak('nldd-container', { gap: '16', padding: '24', 'sm-padding': '16' },
     maak('nldd-title', { text: aanroep.titel, 'heading-level': '2', size: 'display-4' }),
     tekst(`${aanroep.uitleg} Verwachte status: ${aanroep.verwacht}.`),
     codeblok(`${aanroep.methode} ${aanroep.pad}`),
     form,
     uitkomst,
-  );
+  ));
 
   // Zonder `gewijzigd` alles, anders alleen de velden die van die waarden afhangen.
   function vul(gewijzigd?: WaardeNaam[]): void {
@@ -240,11 +240,11 @@ async function start(): Promise<void> {
   const config = (await antwoord.json()) as Configuratie;
 
   const tab = config.tabs.find((t) => location.pathname === `/nmc/${t.id}`) ?? config.tabs[0];
-  document.title = `${tab.titel} · NMC testen · Mock-dienstverlener`;
+  document.title = `${tab.titel} · NMC testen · TestDienstverlener`;
   element<HTMLElement>('#kop').textContent = `NMC testen: ${tab.titel}`;
   element<HTMLElement>('#uitleg').textContent = tab.uitleg;
   element<HTMLElement>('#tabs').append(...config.tabs.map((t) =>
-    maak('nldd-tab-bar-item', { text: t.titel, href: `/nmc/${t.id}`, ...(t === tab ? { current: '' } : {}) })));
+    maak('li', {}, maak('a', { href: `/nmc/${t.id}`, ...(t === tab ? { 'aria-current': 'page' } : {}) }, t.titel))));
 
   const keuze = element<HTMLSelectElement>('#omgeving');
   vulKeuze(keuze, config.omgevingen, localStorage.getItem('nmc-test-omgeving'));
