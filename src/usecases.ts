@@ -7,6 +7,8 @@ import { duurTekst, meldingVan, standTekst, statusTekst, uitslagVan } from '../n
 import { controleerInvoer, standaardEmail, standaardMinuten, standaardPartij, useCases, type Invoer, type UseCase } from '../nmc/usecases.ts';
 import type { Uitkomst } from '../nmc/sectie.ts';
 import { herhaal } from '../nmc/tabwissel.ts';
+import { baanNaam } from '../nmc/diagram.ts';
+import { maakDiagram } from './diagram.ts';
 
 const badgeKleur: Record<Stand, string> = {
   wacht: 'neutral', bezig: 'accent', geslaagd: 'success', mislukt: 'critical', overgeslagen: 'neutral',
@@ -96,7 +98,7 @@ function maakFormulier(useCase: UseCase, huidige: () => Omgeving, start: (omgevi
 
 // --- De run ------------------------------------------------------------------------
 
-function maakStap(stap: StapStand, nummer: number, nu: () => number) {
+function maakStap(stap: StapStand, nummer: number, bij: string, nu: () => number) {
   const badge = maak('nldd-badge');
   const duur = maak('span', { class: 'nmc-stap-duur' });
   const reden = maak('p');
@@ -105,8 +107,8 @@ function maakStap(stap: StapStand, nummer: number, nu: () => number) {
   const details = maak('nldd-accordion-item', {}, inhoud);
   const uitklap = maak('nldd-accordion', {}, details);
   const toelichting = maak('nldd-rich-text', {}, reden, statussen);
-  const el = maak('li', {}, maak('nldd-container', { gap: '8' },
-    maak('div', { class: 'nmc-stap-kop' }, kop(`${nummer}. ${stap.titel}`, '3'), badge, duur),
+  const el = maak('li', { tabindex: '-1' }, maak('nldd-container', { gap: '8' },
+    maak('div', { class: 'nmc-stap-kop' }, kop(`${nummer}. ${stap.titel}`, '3'), badge, duur, maak('span', {}, `bij ${bij}`)),
     toelichting,
     uitklap,
   ));
@@ -146,7 +148,14 @@ function maakStap(stap: StapStand, nummer: number, nu: () => number) {
       : `Verzoeken en antwoorden (${stap.aanroepen.length} van ${stap.aantalAanroepen} aanroepen bewaard)`);
     toonAanroepen();
   }
-  return { el, toon, toonDuur };
+  // Vanuit het diagram: de stap in beeld, met zijn verzoeken en antwoorden open.
+  function open(): void {
+    if (!uitklap.hidden) details.setAttribute('open', '');
+    requestAnimationFrame(toonAanroepen);
+    el.focus({ preventScroll: true });
+    el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+  return { el, toon, toonDuur, open };
 }
 
 function maakRunkaart(nu: () => number, stop: () => void) {
@@ -164,31 +173,41 @@ function maakRunkaart(nu: () => number, stop: () => void) {
   const lijst = maak('ol', { class: 'nmc-stappen', role: 'list' });
   const stopknop = maak('nldd-button', { appearance: 'secondary', text: 'Stop de run', 'loading-text': 'Bezig met stoppen' });
   const knoppen = maak('nldd-button-group', {}, stopknop);
+  const diagram = maakDiagram(nu, (nr) => stappen[nr].open());
   const el = maak('nldd-card', { hidden: '' }, maak('nldd-container', { gap: '16', padding: '24', 'sm-padding': '16' },
     maak('nldd-title', { size: 'display-4' }, titel),
     maak('nldd-rich-text', {}, omgeving),
     uitslag,
     knoppen,
+    diagram.el,
     lijst,
   ));
   stopknop.addEventListener('click', stop);
 
   let getoond: Run | undefined;
+  let useCase: UseCase;
   let stappen: ReturnType<typeof maakStap>[] = [];
   return {
     el,
+    volgen: diagram.volgen,
     focus: () => titel.focus(),
-    toonDuur: () => stappen.forEach((s) => s.toonDuur()),
+    toonDuur(): void {
+      stappen.forEach((s) => s.toonDuur());
+      diagram.toonDuur();
+    },
+    bij: () => diagram.bij(),
     toon(run: Run): void {
       if (run !== getoond) {
         getoond = run;
         titel.textContent = `Run: ${run.useCase.titel}`;
         omgeving.textContent = `Omgeving: ${run.omgeving.naam}`;
-        stappen = run.stappen.map((s, i) => maakStap(s, i + 1, nu));
+        useCase = useCases.find((u) => u.id === run.useCase.id)!;
+        stappen = run.stappen.map((s, i) => maakStap(s, i + 1, baanNaam(useCase.stappen[i].bij), nu));
         lijst.replaceChildren(...stappen.map((s) => s.el));
         el.hidden = false;
       }
       for (const s of stappen) s.toon();
+      diagram.toon(run, useCase);
       stopknop.toggleAttribute('loading', run.stopt);
       const tekstVanUitslag = uitslagVan(run);
       uitslag.hidden = !tekstVanUitslag;
@@ -237,7 +256,8 @@ export function maakUseCases(huidige: () => Omgeving) {
   });
 
   return {
-    delen: [kaart.el, ...formulieren.map((f) => f.el)],
+    delen: [kaart.volgen, kaart.el, ...formulieren.map((f) => f.el)],
     toonOmgeving: () => formulieren.forEach((f) => f.toonOmgeving()),
+    getoond: () => kaart.bij(),
   };
 }

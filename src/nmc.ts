@@ -257,10 +257,10 @@ async function start(): Promise<void> {
   toonOmgeving();
 
   element<HTMLElement>('#webhook-adres').textContent = config.webhookUrl;
-  koppelTabs(config.tabs, panelen, herhaal(() => void verversEvents(), 3000));
+  koppelTabs(config.tabs, panelen, herhaal(() => void verversEvents(), 3000), runs);
 }
 
-function koppelTabs(tabs: Tab[], panelen: Map<string, HTMLElement>, events: ReturnType<typeof herhaal>): void {
+function koppelTabs(tabs: Tab[], panelen: Map<string, HTMLElement>, events: ReturnType<typeof herhaal>, runs: { getoond: () => void }): void {
   const links = new Map(tabs.map((t) => [t.id, maak('a', { href: tabPad(t) }, t.titel)]));
   element<HTMLElement>('#tabs').append(...[...links.values()].map((a) => maak('li', {}, a)));
 
@@ -278,6 +278,7 @@ function koppelTabs(tabs: Tab[], panelen: Map<string, HTMLElement>, events: Retu
     element<HTMLElement>('#webhook').hidden = tab.id !== 'webhook';
     if (tab.id === 'webhook') events.aan();
     else events.uit();
+    if (tab.id === 'use-cases') runs.getoond();
     if (eerste) {
       eerste = false;
       return;

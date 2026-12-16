@@ -13,9 +13,13 @@ export type Invoer = {
   limietMs: number;
 };
 
+// Wie het werk van een stap doet; het diagram zet de stap in zijn baan.
+export type Baan = 'dienstverlener' | 'profielservice' | 'nmc' | 'notifynl';
+
 export type Stap = {
   id: string;
   titel: string;
+  bij: Baan;
   // Draait ook na een mislukte stap of na stoppen.
   opruimen?: boolean;
   wachtOpBezorging?: boolean;
@@ -93,6 +97,7 @@ function verwerkPagina(h: Hulp, u: Uitkomst): FeedEvent[] {
 
 const feedEinde: Stap = {
   id: 'feed-einde',
+  bij: 'nmc',
   titel: 'Feed lezen tot het einde',
   async voerUit(h) {
     while (verwerkPagina(h, await leesFeed(h)).length > 0) {
@@ -103,6 +108,7 @@ const feedEinde: Stap = {
 
 const volgen: Stap = {
   id: 'volgen',
+  bij: 'nmc',
   titel: 'Status volgen tot bezorgd',
   wachtOpBezorging: true,
   async voerUit(h) {
@@ -125,6 +131,7 @@ const volgen: Stap = {
 
 const bevestigen: Stap = {
   id: 'bevestigen',
+  bij: 'nmc',
   titel: 'Laatst gelezen cursor bevestigen',
   voerUit: async (h) => eisVerwacht(await roepFeed(h, 'bevestiging', { body: { cursor: h.bewaard.cursor } })),
 };
@@ -134,6 +141,7 @@ const bevestigen: Stap = {
 function versturen(aanroep: 'centraal' | 'decentraal', ontvanger: (i: Invoer) => object): Stap {
   return {
     id: 'versturen',
+    bij: 'nmc',
     titel: aanroep === 'centraal' ? 'Centrale notificatie versturen' : 'Decentrale notificatie versturen',
     async voerUit(h) {
       const u = await h.roep(aanroep, { body: { ...ontvanger(h.invoer), berichtType, berichtgegevens: h.invoer.gegevens } });
@@ -153,6 +161,7 @@ const zonderProfielservice = (h: Hulp) =>
 
 const adresToevoegen: Stap = {
   id: 'adres-toevoegen',
+  bij: 'profielservice',
   titel: 'E-mailadres toevoegen aan de partij',
   overslaan: zonderProfielservice,
   async voerUit(h) {
@@ -168,6 +177,7 @@ const adresToevoegen: Stap = {
 
 const adresControleren: Stap = {
   id: 'adres-controleren',
+  bij: 'profielservice',
   titel: 'Controleren of de partij het adres heeft',
   overslaan: zonderProfielservice,
   async voerUit(h) {
@@ -184,6 +194,7 @@ const adresControleren: Stap = {
 
 const adresVerwijderen: Stap = {
   id: 'adres-verwijderen',
+  bij: 'profielservice',
   titel: 'E-mailadres verwijderen bij de partij',
   opruimen: true,
   overslaan(h) {

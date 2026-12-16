@@ -181,7 +181,15 @@ Bewaar certificaat- en sleutelbestanden bij voorkeur buiten de map van de app. `
 
 ### Use cases
 
-De tab Use cases voert met één klik een hele notificatie uit en toont van elke stap de stand, de duur en de verzoeken en antwoorden. **Een run kan een echte e-mail versturen; het adres moet op de gastenlijst van NotifyNL staan.**
+De tab Use cases voert met één klik een hele notificatie uit en toont van elke stap de stand, de duur en de verzoeken en antwoorden. De run staat in een diagram met een baan per partij (Mock Dienstverlener, Profielservice, NMC, NotifyNL) en blokken voor de statussen van de notificatie. Het diagram volgt de stap waar de run is en toont aan het einde de hele route. Een klik op een blok opent het verzoek en antwoord van die stap. Onder het diagram staan dezelfde stappen als lijst. **Een run kan een echte e-mail versturen; het adres moet op de gastenlijst van NotifyNL staan.**
+
+Je kunt het diagram ook zelf bewegen en zoomen:
+
+- Muis: slepen beweegt, Ctrl of Cmd met het scrolwiel zoomt. Het scrolwiel alleen scrolt de pagina.
+- Trackpad en aanraakscherm: knijpen zoomt. Op een aanraakscherm beweeg je het diagram met twee vingers; met één vinger scrol je de pagina.
+- Toetsen, met de focus op het diagram: de pijltjes bewegen, `+` en `-` zoomen en `0` toont het hele diagram.
+- Knoppen: Inzoomen, Uitzoomen en Toon het hele diagram.
+- De schakelaar "Volg de run in het diagram" staat boven de run, ook als er geen run is, en staat standaard aan. Bewegen, zoomen of het hele diagram tonen zet hem uit; aanzetten brengt je terug bij de huidige stap. Een nieuwe run begint weer met volgen, behalve als je de schakelaar zelf hebt uitgezet.
 
 | Use case | Stappen |
 | --- | --- |
@@ -194,7 +202,7 @@ De tab Use cases voert met één klik een hele notificatie uit en toont van elke
 - Het adres van de Profielservice is `NMC_TEST_PROFIEL_URL` voor de omgevingen uit het patroon, of `profielUrl` bij een eigen omgeving. Het moet dezelfde Profielservice zijn als die van de NMC-omgeving. De app roept haar rechtstreeks aan, zonder FSC.
 - Zonder dat adres slaat de centrale use case de stappen met de Profielservice over. Vul dan een partij in die al een e-mailadres heeft.
 
-Een use case erbij is een definitie erbij in `nmc/usecases.ts`.
+Een use case erbij is een definitie erbij in `nmc/usecases.ts`. Het veld `bij` van een stap zegt in welke baan van het diagram die staat.
 
 ### Latest en pull requests
 
@@ -304,5 +312,5 @@ Sjabloon opnieuw maken: start de app (`npm run dev`) en druk `http://127.0.0.1:3
 - `server.ts`: stuurt de aanroepen door (een browser mag de diensten niet zelf aanroepen), maakt de PDF's, ontvangt statusmeldingen en houdt het logboek bij. In ontwikkelmodus draait Vite in dezelfde server.
 - `public/presentatie/index.html`: de presentatie, één bestand waarin alles zit (ook afbeeldingen en het designsysteem).
 - De pagina's van de app zijn gebouwd met [`@nldd/design-system`](https://github.com/NederlandseDigitaleDienst/design-system), lokaal geïnstalleerd: tijdens gebruik wordt niets van internet geladen.
-- `nmc/`: de testsectie voor de NMC. De tabs en aanroepen staan in `nmc/aanroepen.ts`; een tab of aanroep erbij is daar een regel erbij. De use cases staan in `nmc/usecases.ts`; `nmc/run.ts` voert ze uit en houdt de stand bij, los van het scherm (`src/usecases.ts`). Het scherm is `nmc.html` met `src/nmc.ts`; `src/nmc.css` geeft alleen deze pagina's de stijl van mijnoverheidzakelijk.nl, met Mock Dienstverlener als naam.
+- `nmc/`: de testsectie voor de NMC. De tabs en aanroepen staan in `nmc/aanroepen.ts`; een tab of aanroep erbij is daar een regel erbij. De use cases staan in `nmc/usecases.ts`; `nmc/run.ts` voert ze uit en houdt de stand bij, los van het scherm (`src/usecases.ts`). `nmc/diagram.ts` leidt het diagram af uit de use case en de stand van de run; `src/diagram.ts` tekent het. `nmc/zicht.ts` berekent welk deel in beeld is en hoe groot; `src/diagram-bediening.ts` verwerkt muis, trackpad, aanraking en toetsen. Het scherm is `nmc.html` met `src/nmc.ts`; `src/nmc.css` geeft alleen deze pagina's de stijl van mijnoverheidzakelijk.nl, met Mock Dienstverlener als naam.
 - Controleren: `npm run build` (typecontrole), `npm run lint` (`nldd lint`) en `npm test` (heeft `openssl` nodig).
