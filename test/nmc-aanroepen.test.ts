@@ -6,8 +6,8 @@ import { bewaar, vulBodyIn, vulQueryIn } from '../nmc/invullen.ts';
 const vind = (id: string) => aanroepen.find((a) => a.id === id)!;
 const json = (id: string, waarden = {}) => JSON.parse(vulBodyIn(vind(id), waarden)!);
 
-test('er zijn vijf tabs en elke aanroep hoort bij een tab', () => {
-  assert.deepEqual(tabs.map((t) => t.id), ['notificaties', 'wijzigingen', 'webhook', 'notifynl-callback', 'fsc']);
+test('er zijn zes tabs en elke aanroep hoort bij een tab', () => {
+  assert.deepEqual(tabs.map((t) => t.id), ['notificaties', 'wijzigingen', 'webhook', 'notifynl-callback', 'fsc', 'use-cases']);
   for (const a of aanroepen) assert.ok(tabs.some((t) => t.id === a.tab), a.id);
   assert.equal(new Set(aanroepen.map((a) => a.id)).size, aanroepen.length);
 });

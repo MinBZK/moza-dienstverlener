@@ -9,15 +9,16 @@ export type WaardeNaam = 'notificatieId' | 'cursor' | 'beginCursor' | 'notifyId'
 export type Waarden = Partial<Record<WaardeNaam, string>>;
 
 // dienstverlener: zoals de omgeving is ingesteld; notifynl: rechtstreeks, zoals NotifyNL;
-// mock: het eigen /events van deze app.
-export type Route = 'dienstverlener' | 'notifynl' | 'inway' | 'outway' | 'manager' | 'mock';
+// mock: het eigen /events van deze app; profielservice: rechtstreeks naar de Profielservice.
+export type Route = 'dienstverlener' | 'notifynl' | 'profielservice' | 'inway' | 'outway' | 'manager' | 'mock';
 
 export type Aanroep = {
   id: string;
   tab: string;
   titel: string;
   uitleg: string;
-  methode: 'GET' | 'POST' | 'PUT';
+  methode: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  // Een {naam} in het pad is een UUID die bij de aanroep meekomt.
   pad: string;
   route: Route;
   verwacht: number;
@@ -39,6 +40,7 @@ export const tabs: Tab[] = [
   { id: 'webhook', titel: 'Webhook', uitleg: 'De CloudEvents die de NMC op /events van deze mock aflevert, en de sleutels waarmee de mock de handtekening controleert.' },
   { id: 'notifynl-callback', titel: 'NotifyNL-callback', uitleg: 'Speel NotifyNL na en meld de bezorgstatus van een verzendpoging.' },
   { id: 'fsc', titel: 'FSC', uitleg: 'Haal een toegangstoken op en verstuur een notificatie via de inway of de outway. Deze aanroepen kunnen een echte e-mail versturen.' },
+  { id: 'use-cases', titel: 'Use cases', uitleg: 'Voer met één klik een hele notificatie uit, van versturen tot bezorgd, en volg elke stap. Een run kan een echte e-mail versturen; het adres moet op de gastenlijst van NotifyNL staan.' },
 ];
 
 const api = '/api/nmc/v1';
@@ -191,5 +193,27 @@ export const aanroepen: Aanroep[] = [
     uitleg: 'De mock stuurt alleen de grant-hash mee; de outway regelt het token en de verbinding met de inway.',
     methode: 'POST', pad: `${api}/decentraal/notificaties`, route: 'outway', verwacht: 202,
     body: decentraleNotificatie('Test BV Donald'), onthoudt: ['notificatieId'],
+  },
+];
+
+const profielApi = '/api/profielservice/v1';
+
+// Aanroepen die alleen een use case doet; ze hebben geen eigen formulier. Bron: de OpenAPI-spec van
+// de Profielservice.
+export const useCaseAanroepen: Aanroep[] = [
+  {
+    id: 'contactgegeven-toevoegen', tab: 'use-cases', titel: 'Contactgegeven toevoegen',
+    uitleg: 'Voegt het e-mailadres toe aan de partij. Een adres dat de partij al heeft, geeft 409.',
+    methode: 'POST', pad: `${profielApi}/contactgegeven`, route: 'profielservice', verwacht: 201, body: '',
+  },
+  {
+    id: 'partij-opvragen', tab: 'use-cases', titel: 'Partij opvragen',
+    uitleg: 'Haalt het profiel van de partij op.',
+    methode: 'POST', pad: `${profielApi}/partij`, route: 'profielservice', verwacht: 200, body: '',
+  },
+  {
+    id: 'contactgegeven-verwijderen', tab: 'use-cases', titel: 'Contactgegeven verwijderen',
+    uitleg: 'Haalt het e-mailadres weer weg bij de partij.',
+    methode: 'DELETE', pad: `${profielApi}/contactgegeven/{contactgegevenId}`, route: 'profielservice', verwacht: 204, body: '',
   },
 ];

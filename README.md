@@ -28,7 +28,7 @@ Open daarna http://127.0.0.1:3000. Je komt op de startpagina. Voor een gebouwde 
 | `/procesapplicatie/index.html` | BLD portaal gebruikers: btw-aangifte doen als ondernemer (roept onder water de procesapplicatie aan) |
 | `/procesapplicatie/werklijst.html` | Ambtenaar portaal: werklijst btw-aangiften (roept onder water de procesapplicatie aan) |
 | `/instellingen.html` | Adressen van magazijn en NMC, zonder of met FSC |
-| `/nmc/notificaties`, `/nmc/wijzigingen`, `/nmc/webhook`, `/nmc/notifynl-callback`, `/nmc/fsc` | De API van de NMC met de hand testen; zie [NMC testen](#nmc-testen) |
+| `/nmc/notificaties`, `/nmc/wijzigingen`, `/nmc/webhook`, `/nmc/notifynl-callback`, `/nmc/fsc`, `/nmc/use-cases` | De API van de NMC met de hand testen; zie [NMC testen](#nmc-testen) |
 | `/health` | Gezondheid van de server, zonder inlog |
 
 De kaarten "Live demo" in de presentatie:
@@ -144,7 +144,7 @@ Terug zonder FSC: `NMC_MODUS=direct` en `NMC_URL`.
 
 ## NMC testen
 
-Onder `/nmc/` staat een testsectie met vijf tabs. Elke tab stuurt de aanroepen van een dienstverlener (of van NotifyNL) naar een gekozen NMC-omgeving en toont het verzoek, de status, de headers, de body, de duur en of de status klopt. De aanroepen komen uit de map `nmc` van de Bruno-collectie in moza-mock; waar die afwijkt van de OpenAPI-spec van de NMC, geldt de spec.
+Onder `/nmc/` staat een testsectie met zes tabs. De tab [Use cases](#use-cases) voert een hele notificatie uit. Elke andere tab stuurt de aanroepen van een dienstverlener (of van NotifyNL) naar een gekozen NMC-omgeving en toont het verzoek, de status, de headers, de body, de duur en of de status klopt. De aanroepen komen uit de map `nmc` van de Bruno-collectie in moza-mock; waar die afwijkt van de OpenAPI-spec van de NMC, geldt de spec.
 
 Wisselen van tab laadt de pagina niet opnieuw. Ingevulde velden, resultaten en de gekozen omgeving blijven staan, en een aanroep die nog loopt, maakt zijn werk af. Een `notificatieId` of cursor uit de ene tab staat daarna ook in de velden van de andere tabs die ervan afhangen. Elke tab houdt zijn eigen adres, dus terug en vooruit in de browser wisselen ook van tab.
 
@@ -162,6 +162,7 @@ Ontvangen events staan in het geheugen (maximaal 500) en zijn weg na een herstar
 | `NMC_TEST_URL_PATROON` | Het adres van de NMC op ZAD, met `<deployment>` op de plek van de naam; zie [Latest en pull requests](#latest-en-pull-requests) |
 | `NMC_TEST_VERBINDING`, `NMC_TEST_FSC` | De `verbinding` (standaard `direct`) en het JSON-object `fsc` voor alle omgevingen uit het patroon, met de waarden die hieronder bij `NMC_TEST_OMGEVINGEN` staan |
 | `NMC_TEST_CALLBACK_TOKEN`, `NMC_TEST_GRANT_HASH` | Het callback-token en de grant-hash voor alle omgevingen uit het patroon. Een waarde met `_<ID>` gaat voor |
+| `NMC_TEST_PROFIEL_URL` | Optioneel: het adres van de Profielservice voor alle omgevingen uit het patroon, zonder pad; zie [Use cases](#use-cases). Een eigen omgeving heeft daarvoor het veld `profielUrl` |
 | `NMC_TEST_GITHUB_API` | Adres van de API van GitHub, standaard `https://api.github.com`. Voor een nagebootste GitHub bij het testen |
 | `NMC_TEST_OMGEVINGEN` | JSON-lijst met omgevingen die je zelf toevoegt, bijvoorbeeld een lokale NMC; zie [Eigen omgevingen](#eigen-omgevingen) |
 | `WACHTWOORD`, `GEBRUIKER` | De inlog van de app. `WACHTWOORD` is hier verplicht |
@@ -176,6 +177,23 @@ Ontvangen events staan in het geheugen (maximaal 500) en zijn weg na een herstar
 `<ID>` is het `id` van de omgeving in hoofdletters, met `_` in plaats van `-`: `pr-135` wordt `PR_135`.
 
 Bewaar certificaat- en sleutelbestanden bij voorkeur buiten de map van de app. `.gitignore` en `.dockerignore` sluiten alleen `.env`, `*.pem` en `*.key` uit.
+
+### Use cases
+
+De tab Use cases voert met één klik een hele notificatie uit en toont van elke stap de stand, de duur en de verzoeken en antwoorden. **Een run kan een echte e-mail versturen; het adres moet op de gastenlijst van NotifyNL staan.**
+
+| Use case | Stappen |
+| --- | --- |
+| Decentrale notificatie | De feed lezen tot het einde, versturen, de status volgen en de laatst gelezen cursor bevestigen |
+| Centrale notificatie | Het e-mailadres toevoegen aan de partij in de Profielservice, controleren of de partij het heeft, de stappen van decentraal, en het adres weer verwijderen |
+
+- De run is geslaagd als de status `bezorgd` is gezien en alle stappen zijn gelukt. Anders noemt de uitslag de stap, de laatste status en de reden. Is er binnen de wachttijd (standaard 5 minuten) geen eindstatus, dan staat dat er apart.
+- Na een mislukte stap of na stoppen volgt alleen nog het verwijderen van het adres. Dat gebeurt alleen als de run het adres zelf toevoegde.
+- Er loopt één run tegelijk, in de browser. Wisselen van tab kan gewoon. Wie de pagina sluit of herlaadt, breekt de run af; een toegevoegd adres blijft dan bij de partij staan. De browser waarschuwt daarvoor.
+- Het adres van de Profielservice is `NMC_TEST_PROFIEL_URL` voor de omgevingen uit het patroon, of `profielUrl` bij een eigen omgeving. Het moet dezelfde Profielservice zijn als die van de NMC-omgeving. De app roept haar rechtstreeks aan, zonder FSC.
+- Zonder dat adres slaat de centrale use case de stappen met de Profielservice over. Vul dan een partij in die al een e-mailadres heeft.
+
+Een use case erbij is een definitie erbij in `nmc/usecases.ts`.
 
 ### Latest en pull requests
 
@@ -198,7 +216,7 @@ Omgevingen uit `NMC_TEST_OMGEVINGEN` staan onder die uit het patroon. Bij hetzel
 
 ```json
 [
-  { "id": "stable", "naam": "ZAD stable", "nmcUrl": "https://nmcapi-stable-nd-j7s.rig.prd1.gn2.quattro.rijksapps.nl" },
+  { "id": "stable", "naam": "ZAD stable", "nmcUrl": "https://nmcapi-stable-nd-j7s.rig.prd1.gn2.quattro.rijksapps.nl", "profielUrl": "https://<profielservice>" },
   {
     "id": "pr-135",
     "naam": "ZAD, PR 135",
@@ -285,5 +303,5 @@ Sjabloon opnieuw maken: start de app (`npm run dev`) en druk `http://127.0.0.1:3
 - `server.ts`: stuurt de aanroepen door (een browser mag de diensten niet zelf aanroepen), maakt de PDF's, ontvangt statusmeldingen en houdt het logboek bij. In ontwikkelmodus draait Vite in dezelfde server.
 - `public/presentatie/index.html`: de presentatie, één bestand waarin alles zit (ook afbeeldingen en het designsysteem).
 - De pagina's van de app zijn gebouwd met [`@nldd/design-system`](https://github.com/NederlandseDigitaleDienst/design-system), lokaal geïnstalleerd: tijdens gebruik wordt niets van internet geladen.
-- `nmc/`: de testsectie voor de NMC. De tabs en aanroepen staan in `nmc/aanroepen.ts`; een tab of aanroep erbij is daar een regel erbij. Het scherm is `nmc.html` met `src/nmc.ts`; `src/nmc.css` geeft alleen deze pagina's de stijl van mijnoverheidzakelijk.nl, met TestDienstverlener als naam.
+- `nmc/`: de testsectie voor de NMC. De tabs en aanroepen staan in `nmc/aanroepen.ts`; een tab of aanroep erbij is daar een regel erbij. De use cases staan in `nmc/usecases.ts`; `nmc/run.ts` voert ze uit en houdt de stand bij, los van het scherm (`src/usecases.ts`). Het scherm is `nmc.html` met `src/nmc.ts`; `src/nmc.css` geeft alleen deze pagina's de stijl van mijnoverheidzakelijk.nl, met TestDienstverlener als naam.
 - Controleren: `npm run build` (typecontrole), `npm run lint` (`nldd lint`) en `npm test` (heeft `openssl` nodig).

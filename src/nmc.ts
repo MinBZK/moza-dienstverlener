@@ -4,9 +4,11 @@ import type { Aanroep, Tab, WaardeNaam, Waarden } from '../nmc/aanroepen.ts';
 import { bewaar, vulBodyIn, vulQueryIn } from '../nmc/invullen.ts';
 import type { Lijststand } from '../nmc/omgevingslijst.ts';
 import { herhaal, maakTabwissel, tabPad, wisseltOpPagina } from '../nmc/tabwissel.ts';
-import type { OntvangenEvent, Uitkomst } from '../nmc/sectie.ts';
+import type { OntvangenEvent } from '../nmc/sectie.ts';
+import { codeblok, kop, maak, roepAan, tekst, toonUitkomst } from './nmc-delen.ts';
+import { maakUseCases } from './usecases.ts';
 
-type Omgeving = { id: string; naam: string; nmcUrl: string; verbinding: string; beschikbaar?: boolean };
+type Omgeving = { id: string; naam: string; nmcUrl: string; profielUrl?: string; verbinding: string; beschikbaar?: boolean };
 type Omgevingen = { omgevingen: Omgeving[]; lijst?: Lijststand };
 type Configuratie = Omgevingen & { webhookUrl: string; tabs: Tab[]; aanroepen: Aanroep[] };
 type Formulier = { vul: (gewijzigd?: WaardeNaam[]) => void; wisUitkomst: () => void };
@@ -17,28 +19,6 @@ const verbindingTekst: Record<string, string> = {
   inway: 'via de FSC-inway',
   outway: 'via de FSC-outway',
 };
-
-function maak(tag: string, attributen: Record<string, string> = {}, ...kinderen: (Node | string)[]): HTMLElement {
-  const el = document.createElement(tag);
-  for (const [naam, w] of Object.entries(attributen)) el.setAttribute(naam, w);
-  el.append(...kinderen);
-  return el;
-}
-
-const tekst = (inhoud: string) => maak('nldd-rich-text', {}, maak('p', {}, inhoud));
-const kop = (inhoud: string, niveau: string) => maak('nldd-title', { text: inhoud, 'heading-level': niveau, size: 'display-5' });
-
-function codeblok(inhoud: string): HTMLElement {
-  let opgemaakt = inhoud;
-  let taal = {};
-  try {
-    opgemaakt = JSON.stringify(JSON.parse(inhoud), null, 2);
-    taal = { language: 'json' };
-  } catch {
-    // geen JSON: toon de tekst zoals hij is
-  }
-  return maak('nldd-code-viewer', { ...taal, appearance: 'box-base', wrap: '' }, opgemaakt);
-}
 
 // --- Onthouden waarden, per omgeving --------------------------------------
 
@@ -54,26 +34,7 @@ function leesWaarden(omgeving: string): Waarden {
 
 const schrijfWaarden = (omgeving: string, waarden: Waarden) => localStorage.setItem(sleutel(omgeving), JSON.stringify(waarden));
 
-// --- Uitkomst van een aanroep ----------------------------------------------
-
-const headerTekst = (headers: Record<string, string>) =>
-  Object.entries(headers).map(([naam, w]) => `${naam}: ${w}`).join('\n') || '(geen)';
-
-function toonUitkomst(u: Uitkomst): HTMLElement[] {
-  const status = u.antwoord ? `Status ${u.antwoord.status}` : 'Geen antwoord';
-  const oordeel = u.zoalsVerwacht ? 'zoals verwacht' : `verwacht was ${u.verwacht}`;
-  const banner = maak('nldd-banner', {
-    variant: u.zoalsVerwacht ? 'success' : 'critical',
-    text: `${status}, ${oordeel}`,
-    'supporting-text': `${u.duurMs} ms${u.fout ? ` · ${u.fout}` : ''}`,
-  });
-  const delen = [banner, kop('Verzoek', '3'), codeblok(`${u.verzoek.methode} ${u.verzoek.url}\n${headerTekst(u.verzoek.headers)}`)];
-  if (u.verzoek.body) delen.push(codeblok(u.verzoek.body));
-  if (u.antwoord) {
-    delen.push(kop('Antwoord', '3'), codeblok(headerTekst(u.antwoord.headers)), codeblok(u.antwoord.body || '(leeg)'));
-  }
-  return delen;
-}
+// --- Overgangen in een gelezen pagina ----------------------------------------
 
 // De overgangen van één notificatie uit een gelezen pagina, op volgnummer.
 function overgangen(body: string, notificatieId: string): string {
@@ -147,18 +108,12 @@ function maakFormulier(aanroep: Aanroep, huidige: () => Omgeving, naUitkomst: (g
     const verstuurd = waarde(form, 'body');
     const volg = leest ? waarde(form, 'notificatieId').trim() : '';
     try {
-      const antwoord = await fetch('/api/nmc-test/aanroep', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          omgeving: omgeving.id,
-          aanroep: aanroep.id,
-          body: heeftBody ? verstuurd : undefined,
-          query: Object.fromEntries(queryvelden.map((naam) => [naam, waarde(form, naam).trim()])),
-        }),
+      const uit = await roepAan({
+        omgeving: omgeving.id,
+        aanroep: aanroep.id,
+        body: heeftBody ? verstuurd : undefined,
+        query: Object.fromEntries(queryvelden.map((naam) => [naam, waarde(form, naam).trim()])),
       });
-      const uit = (await antwoord.json()) as Uitkomst;
-      if (!antwoord.ok) throw new Error(uit.fout ?? `De mock gaf ${antwoord.status}.`);
       if (uit.antwoord) {
         const oud = leesWaarden(omgeving.id);
         const nieuw = bewaar(oud, aanroep, verstuurd, uit.antwoord);
@@ -260,6 +215,8 @@ async function start(): Promise<void> {
   }));
   const panelen = new Map(config.tabs.map((t) =>
     [t.id, maak('nldd-container', { gap: '24' }, ...formulieren.filter((f) => f.tab === t.id).map((f) => f.el))]));
+  const runs = maakUseCases(huidige);
+  panelen.get('use-cases')!.append(...runs.delen);
 
   const toonOmgeving = () => {
     const o = huidige();
@@ -270,6 +227,7 @@ async function start(): Promise<void> {
       f.wisUitkomst();
       f.vul();
     }
+    runs.toonOmgeving();
   };
   element<HTMLElement>('#aanroepen').append(...panelen.values());
   keuze.addEventListener('change', toonOmgeving);

@@ -85,6 +85,31 @@
   }
 }
 
+/* Stappen van een run */
+
+.nmc-stappen {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nmc-stappen > li {
+  padding-block: 1rem;
+  border-top: 1px solid var(--semantics-dividers-color, currentcolor);
+}
+
+.nmc-stap-kop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+}
+
+/* De cijfers even breed, zodat de tijd niet verspringt. */
+.nmc-stap-duur {
+  font-variant-numeric: tabular-nums;
+}
+
 /* Navigatie en voet */
 
 .nmc-navigatie,

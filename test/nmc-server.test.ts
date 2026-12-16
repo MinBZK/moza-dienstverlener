@@ -70,7 +70,7 @@ test('de configuratie voor het scherm bevat omgevingen, tabs en aanroepen, en ge
   const tekst = await (await fetch(`${mock.url}/api/nmc-test/configuratie`, { headers: inlog })).text();
   const c = JSON.parse(tekst);
   assert.deepEqual(c.omgevingen[0], { id: 'stable', naam: 'Stable', nmcUrl: nmc.url, verbinding: 'direct' });
-  assert.equal(c.tabs.length, 5);
+  assert.equal(c.tabs.length, 6);
   assert.doesNotMatch(tekst, /geheim/);
 });
 

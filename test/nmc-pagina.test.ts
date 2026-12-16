@@ -78,3 +78,17 @@ test('hulp, webhook en het ophalen van events volgen de getoonde tab; alle tabs 
   assert.match(scherm, /config\.aanroepen\.map\(\(a\) =>/, 'formulieren van alle tabs, niet alleen de getoonde');
   assert.equal(scherm.match(/\/api\/nmc-test\/configuratie/g)?.length, 1, 'de configuratie wordt één keer opgehaald');
 });
+
+test('de voortgang van een run is te horen buiten de panelen, en een poll niet', async () => {
+  assert.match(pagina, /<nldd-visually-hidden>\s*<p\s+id="run-melding"\s+role="status"/);
+  const scherm = await lees('src/usecases.ts');
+  assert.match(scherm, /meldingVan\(run\)/);
+  // Een banner meldt zichzelf aan de schermlezer; in de stappen zou dat bij elke poll gebeuren.
+  assert.doesNotMatch(scherm.slice(scherm.indexOf('function maakStap')), /nldd-banner/);
+});
+
+test('het scherm van de use cases maakt formulieren van de lijst, en noemt geen use case zelf', async () => {
+  const scherm = await lees('src/usecases.ts');
+  assert.match(scherm, /useCases\.map\(/);
+  assert.doesNotMatch(scherm, /centraal/i);
+});

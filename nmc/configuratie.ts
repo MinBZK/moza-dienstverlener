@@ -12,6 +12,8 @@ export type Omgeving = {
   id: string;
   naam: string;
   nmcUrl: string;
+  // Leeg als er voor deze omgeving geen Profielservice is ingesteld.
+  profielUrl: string;
   // Hoe de aanroepen van de dienstverlener (tabs 1 tot en met 3) bij de NMC komen.
   verbinding: Verbinding;
   fsc: FscAdressen;
@@ -86,6 +88,7 @@ function leesOmgeving(bron: Record<string, unknown>, env: Env, variabele = 'NMC_
     id,
     naam: String(bron.naam || id),
     nmcUrl: leesUrl(bron.nmcUrl, 'nmcUrl', id, variabele),
+    profielUrl: leesUrl(bron.profielUrl, 'profielUrl', id, variabele),
     verbinding,
     fsc: {
       managerUrl: leesUrl(fsc.managerUrl, 'fsc.managerUrl', id, variabele),
@@ -119,10 +122,11 @@ function leesLijstbron(env: Env): Lijstbron | undefined {
     throw new Error('NMC_TEST_FSC is geen geldige JSON.');
   }
   const gedeeld = { callbackToken: env.NMC_TEST_CALLBACK_TOKEN ?? '', grantHash: env.NMC_TEST_GRANT_HASH ?? '' };
+  const profielUrl = leesUrl(env.NMC_TEST_PROFIEL_URL, 'het adres', 'de Profielservice', 'NMC_TEST_PROFIEL_URL');
   const maakOmgeving = (deployment: string, titel: string): Omgeving => {
     if (!/^(latest|pr-[1-9]\d*)$/.test(deployment)) throw new Error(`"${deployment}" is geen bekende naam voor een deployment.`);
     const nmcUrl = patroon.replace('<deployment>', deployment);
-    return leesOmgeving({ id: deployment, naam: titel, nmcUrl, verbinding: env.NMC_TEST_VERBINDING || undefined, fsc }, env, naam, gedeeld);
+    return leesOmgeving({ id: deployment, naam: titel, nmcUrl, profielUrl, verbinding: env.NMC_TEST_VERBINDING || undefined, fsc }, env, naam, gedeeld);
   };
   // Fouten in de instellingen komen zo bij het starten naar voren.
   eisVolledig(maakOmgeving('latest', 'latest'), naam);

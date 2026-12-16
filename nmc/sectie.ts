@@ -2,7 +2,7 @@
 
 import { randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { aanroepen, fscTokenBody, tabs, type Aanroep, type Route } from './aanroepen.ts';
+import { aanroepen, fscTokenBody, tabs, useCaseAanroepen, type Aanroep, type Route } from './aanroepen.ts';
 import { geheimNaam, ontbreektVoor, type Configuratie, type Omgeving, type Verbinding } from './configuratie.ts';
 import { bewaarToken, haalToken, tokenBody, transactieId } from './fsc.ts';
 import { bodyVoorLog, tekstVoorLog, zonderGeheimen } from './masker.ts';
@@ -62,7 +62,20 @@ async function leesBegrensd(req: IncomingMessage, grens: number): Promise<Buffer
   return lengte > grens ? undefined : Buffer.concat(delen);
 }
 
-type Invoer = { body?: unknown; query?: unknown };
+type Invoer = { body?: unknown; query?: unknown; padwaarden?: unknown };
+
+const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+// Het pad met de meegegeven ids, of undefined als er een ontbreekt of geen UUID is.
+function vulPadIn(a: Aanroep, invoer: Invoer): string | undefined {
+  let compleet = true;
+  const pad = a.pad.replace(/\{(\w+)\}/g, (_, naam: string) => {
+    const waarde = String((invoer.padwaarden as Record<string, unknown> | undefined)?.[naam]);
+    compleet &&= uuid.test(waarde);
+    return waarde;
+  });
+  return compleet ? pad : undefined;
+}
 
 // Het deel van het verzoek dat niet van de verbinding afhangt.
 function stelSamen(o: Omgeving, a: Aanroep, invoer: Invoer): { pad: string; headers: Record<string, string>; body?: string } {
@@ -73,7 +86,7 @@ function stelSamen(o: Omgeving, a: Aanroep, invoer: Invoer): { pad: string; head
   }
   const body = a.body === undefined || typeof invoer.body !== 'string' ? undefined : invoer.body;
   return {
-    pad: `${a.pad}${query.size ? `?${query}` : ''}`,
+    pad: `${vulPadIn(a, invoer)}${query.size ? `?${query}` : ''}`,
     body,
     headers: {
       Accept: 'application/json, application/problem+json',
@@ -117,8 +130,8 @@ export function maakNmcSectie(config: Configuratie, poort: number, bijStatusmeld
   const zoek = (id: string) => keuzes().find((k) => k.omgeving.id === id);
 
   const voorScherm = () => ({
-    omgevingen: keuzes().map(({ omgeving: { id, naam, nmcUrl, verbinding }, beschikbaar }) => ({
-      id, naam, nmcUrl, verbinding, ...(isEigen(id) ? {} : { beschikbaar }),
+    omgevingen: keuzes().map(({ omgeving: { id, naam, nmcUrl, profielUrl, verbinding }, beschikbaar }) => ({
+      id, naam, nmcUrl, verbinding, ...(profielUrl ? { profielUrl } : {}), ...(isEigen(id) ? {} : { beschikbaar }),
     })),
     lijst: lijst?.stand(),
   });
@@ -158,12 +171,15 @@ export function maakNmcSectie(config: Configuratie, poort: number, bijStatusmeld
   async function bestemming(o: Omgeving, route: Route, timeoutMs?: number) {
     if (route === 'mock') return { basis: `http://127.0.0.1:${poort}`, headers: {}, metTls: false };
     if (route === 'notifynl') return { basis: o.nmcUrl, headers: {}, metTls: false };
+    // Zonder token of grant-hash: die horen bij het contract met de NMC.
+    if (route === 'profielservice') return { basis: o.profielUrl, headers: {}, metTls: false };
     if (route === 'manager') return { basis: o.fsc.managerUrl, headers: {}, metTls: true };
     return viaVerbinding(o, route === 'dienstverlener' ? o.verbinding : route, timeoutMs);
   }
 
   function ontbreekt(o: Omgeving, a: Aanroep): string | undefined {
     if (a.metCallbackToken && !o.callbackToken) return geheimNaam('CALLBACK_TOKEN', o.id);
+    if (a.route === 'profielservice') return o.profielUrl ? undefined : 'profielUrl';
     if (a.route === 'manager') return ontbreektVoor(o, 'direct-met-token');
     if (a.route === 'inway' || a.route === 'outway') return ontbreektVoor(o, a.route);
     if (a.route === 'dienstverlener') return ontbreektVoor(o, o.verbinding);
@@ -294,9 +310,13 @@ export function maakNmcSectie(config: Configuratie, poort: number, bijStatusmeld
         // geen JSON: de omgeving is dan onbekend
       }
       const keuze = zoek(String(invoer.omgeving));
-      const aanroep = aanroepen.find((a) => a.id === invoer.aanroep);
+      const aanroep = [...aanroepen, ...useCaseAanroepen].find((a) => a.id === invoer.aanroep);
       if (!keuze || !aanroep) {
         stuurJson(res, 400, { fout: 'Onbekende omgeving of aanroep.' });
+        return true;
+      }
+      if (vulPadIn(aanroep, invoer) === undefined) {
+        stuurJson(res, 400, { fout: 'Een id in het pad ontbreekt of is geen UUID.' });
         return true;
       }
       const { omgeving } = keuze;
