@@ -37,6 +37,17 @@ type Instellingen = {
   sjablonen: Sjablonen;
   // Voornaam voor sjablonen die erom vragen (Demo template); gaat mee als berichtgegevens.voornaam.
   demoVoornaam: string;
+  // Adressen van het logboek dataverwerkingen (LDV) per bron, voor het MOZa-portaal.
+  ldv: Ldvadressen;
+};
+
+// Volledig adres van het logboek (tot en met /verwerkingen). Leeg: afgeleid van het adres
+// van de dienst (dienstadres + /logboek/verwerkingen; NMC: + /api/nmc/v1/logboek/verwerkingen).
+type Ldvadressen = {
+  nmc: string;
+  bldMagazijn: string;
+  rvoMagazijn: string;
+  bus: string;
 };
 
 type Sjablonen = {
@@ -86,6 +97,14 @@ const startPresentatie: Presentatieadressen = {
 
 // Startwaarden van de sjablonen: omgevingsvariabele, anders de sjablonen van het fieldlab.
 // Een leeg veld op de pagina Instellingen zet het sjabloon terug op deze startwaarde.
+// Startwaarden van de LDV-adressen: omgevingsvariabele, anders leeg (= afgeleid).
+const startLdv: Ldvadressen = {
+  nmc: process.env.LDV_NMC_URL ?? '',
+  bldMagazijn: process.env.LDV_BLD_MAGAZIJN_URL ?? '',
+  rvoMagazijn: process.env.LDV_RVO_MAGAZIJN_URL ?? '',
+  bus: process.env.LDV_BUS_URL ?? '',
+};
+
 const startSjablonen: Sjablonen = {
   herinnering: process.env.DEMO_SJABLOON_HERINNERING || 'Herinnering-Fieldlab',
   magazijn: process.env.DEMO_SJABLOON_MAGAZIJN || 'Magazijn-Fieldlab',
@@ -113,6 +132,7 @@ const instellingen: Instellingen = {
   presentatie: { ...startPresentatie },
   sjablonen: { ...startSjablonen },
   demoVoornaam: process.env.DEMO_VOORNAAM ?? '',
+  ldv: { ...startLdv },
 };
 
 function neemOver(doel: Instellingen, bron: Partial<Instellingen> | undefined): void {
@@ -143,6 +163,17 @@ function neemOver(doel: Instellingen, bron: Partial<Instellingen> | undefined): 
     }
   }
   if (typeof bron.demoVoornaam === 'string' && bron.demoVoornaam.trim().length <= 100) doel.demoVoornaam = bron.demoVoornaam.trim();
+  // LDV-adressen: leeg = startwaarde (en is die leeg: afleiden van het dienstadres); anders alleen http(s).
+  const l = bron.ldv;
+  if (l && typeof l === 'object') {
+    for (const sleutel of Object.keys(startLdv) as (keyof Ldvadressen)[]) {
+      const w = l[sleutel];
+      if (typeof w !== 'string') continue;
+      const adres = w.trim();
+      if (!adres) doel.ldv[sleutel] = startLdv[sleutel];
+      else if (/^https?:\/\/\S+$/.test(adres)) doel.ldv[sleutel] = adres;
+    }
+  }
   // Presentatie-adressen: leeg = terug naar de startwaarde; alleen http(s) telt.
   const p = bron.presentatie;
   if (p && typeof p === 'object') {
@@ -160,7 +191,7 @@ function neemOver(doel: Instellingen, bron: Partial<Instellingen> | undefined): 
 // Met de startwaarden van de presentatie-adressen, voor de hulptekst op de pagina Instellingen.
 function openbaar(i: Instellingen) {
   const { demoEmail, ...rest } = i;
-  return { ...rest, demoEmailIngesteld: demoEmail !== '', presentatieStart: startPresentatie, sjablonenStart: startSjablonen };
+  return { ...rest, demoEmailIngesteld: demoEmail !== '', presentatieStart: startPresentatie, sjablonenStart: startSjablonen, ldvAfgeleid: ldvAfgeleid() };
 }
 
 // E-mailadres in het logboek afschermen: c•••@domein.nl
@@ -308,6 +339,34 @@ const laatsteDemoMelding: Record<string, number> = {};
 function nmcVoorPresentatie(): Dienst {
   const direct = instellingen.presentatie.nmc;
   return direct ? { modus: 'direct', directAdres: direct, grantHash: '', fscPad: '' } : instellingen.nmc;
+}
+
+// Logboek dataverwerkingen (LDV) per bron: het ingestelde adres, anders afgeleid van het
+// dienstadres. Een ingesteld NMC-adres gaat direct; afgeleid volgt de NMC de keuze zonder of met FSC.
+type LdvBron = { url: string; koppen: Record<string, string>; mist?: string };
+function ldvBronnen(): Record<keyof Ldvadressen, LdvBron> {
+  const nmc = nmcVoorPresentatie();
+  const nmcDoel = bestemming(nmc);
+  return {
+    nmc: instellingen.ldv.nmc
+      ? { url: instellingen.ldv.nmc, koppen: {} }
+      : { url: `${zonderSlash(nmcDoel.adres)}/api/nmc/v1/logboek/verwerkingen`, koppen: nmcDoel.headers, mist: ontbreekt(nmc) },
+    bldMagazijn: { url: instellingen.ldv.bldMagazijn || `${zonderSlash(bldMagazijnAdres())}/logboek/verwerkingen`, koppen: {} },
+    rvoMagazijn: { url: instellingen.ldv.rvoMagazijn || `${zonderSlash(rvoMagazijnAdres())}/logboek/verwerkingen`, koppen: {} },
+    bus: { url: instellingen.ldv.bus || `${busAdres()}/logboek/verwerkingen`, koppen: {} },
+  };
+}
+
+// Wat de app gebruikt als een LDV-veld leeg is, voor de hulptekst op de pagina Instellingen.
+function ldvAfgeleid(): Record<keyof Ldvadressen, string> {
+  const nmc = nmcVoorPresentatie();
+  const nmcDoel = bestemming(nmc);
+  return {
+    nmc: ontbreekt(nmc) ? '' : `${zonderSlash(nmcDoel.adres)}/api/nmc/v1/logboek/verwerkingen${nmc.modus === 'fsc' ? ' (via FSC)' : ''}`,
+    bldMagazijn: `${zonderSlash(bldMagazijnAdres())}/logboek/verwerkingen`,
+    rvoMagazijn: `${zonderSlash(rvoMagazijnAdres())}/logboek/verwerkingen`,
+    bus: `${busAdres()}/logboek/verwerkingen`,
+  };
 }
 
 // OIN van de Belastingdienst (stelseldocument van het fieldlab), als afzender van het besluit.
@@ -544,28 +603,27 @@ async function verwerkApi(req: IncomingMessage, res: ServerResponse, pad: string
     // Standaard de afgelopen 24 uur; de berichtenuitvraag heeft anders honderden regels.
     const periode = new URLSearchParams({ van: zoek.get('van') || new Date(Date.now() - 24 * 3600_000).toISOString() });
     const tot = zoek.get('tot'); if (tot) periode.set('tot', tot);
-    // De NMC zonder of met FSC (dan via de eigen Outway, met de grant-hash als header).
-    const nmc = nmcVoorPresentatie();
-    const nmcMist = ontbreekt(nmc);
-    const nmcDoel = bestemming(nmc);
-    const nmcLogboek = `${zonderSlash(nmcDoel.adres)}/api/nmc/v1/logboek/verwerkingen`;
+    // Adressen van de logboeken: ingesteld bij Instellingen, anders afgeleid (NMC zonder of met FSC).
+    const ldv = ldvBronnen();
+    const nmcMist = ldv.nmc.mist;
+    const nmcLogboek = ldv.nmc.url;
     // Elke dienst leest alleen zijn eigen logboek; de app voegt de lijsten samen.
     type Vraag = { url: string; header: string; over: string; organisatie: string; koppen?: Record<string, string> };
     const vragen: Vraag[] = [
-      { url: nmcLogboek, header: betrokkene, over: betrokkene.split(':')[0], organisatie: 'Notificatiedienst (NMC)', koppen: nmcDoel.headers },
-      { url: `${zonderSlash(bldMagazijnAdres())}/logboek/verwerkingen`, header: betrokkene, over: betrokkene.split(':')[0], organisatie: 'Belastingdienst (berichtenmagazijn)' },
-      { url: `${zonderSlash(rvoMagazijnAdres())}/logboek/verwerkingen`, header: betrokkene, over: betrokkene.split(':')[0], organisatie: 'RVO (berichtenmagazijn)' },
-      { url: `${busAdres()}/logboek/verwerkingen`, header: betrokkene, over: betrokkene.split(':')[0], organisatie: 'Berichtenuitvraag (MijnOverheid Zakelijk)' },
+      { url: nmcLogboek, header: betrokkene, over: betrokkene.split(':')[0], organisatie: 'Notificatiedienst (NMC)', koppen: ldv.nmc.koppen },
+      { url: ldv.bldMagazijn.url, header: betrokkene, over: betrokkene.split(':')[0], organisatie: 'Belastingdienst (berichtenmagazijn)' },
+      { url: ldv.rvoMagazijn.url, header: betrokkene, over: betrokkene.split(':')[0], organisatie: 'RVO (berichtenmagazijn)' },
+      { url: ldv.bus.url, header: betrokkene, over: betrokkene.split(':')[0], organisatie: 'Berichtenuitvraag (MijnOverheid Zakelijk)' },
     ];
     // Decentrale notificaties staan in het logboek van de NMC onder het e-mailadres.
-    if (instellingen.demoEmail) vragen.push({ url: nmcLogboek, header: `EMAIL:${instellingen.demoEmail}`, over: 'E-mailadres', organisatie: 'Notificatiedienst (NMC)', koppen: nmcDoel.headers });
+    if (instellingen.demoEmail) vragen.push({ url: nmcLogboek, header: `EMAIL:${instellingen.demoEmail}`, over: 'E-mailadres', organisatie: 'Notificatiedienst (NMC)', koppen: ldv.nmc.koppen });
     const verwerkingen: Record<string, unknown>[] = [];
     const fouten: string[] = [];
     // Zonder NMC-instelling de NMC overslaan, met een melding in plaats van een mislukte aanroep.
     if (nmcMist) fouten.push(`Notificatiedienst (NMC): er ontbreekt nog ${nmcMist} (pagina Instellingen)`);
     await Promise.all(vragen.filter((v) => !(nmcMist && v.url === nmcLogboek)).map(async (v) => {
       try {
-        const a = await fetch(`${v.url}?${periode}`, {
+        const a = await fetch(`${v.url}${v.url.includes('?') ? '&' : '?'}${periode}`, {
           headers: { 'X-Betrokkene': v.header, accept: 'application/json', traceparent: traceparent(), ...v.koppen },
           signal: AbortSignal.timeout(15_000),
         });

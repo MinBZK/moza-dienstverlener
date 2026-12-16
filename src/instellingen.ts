@@ -8,8 +8,17 @@ import {
   type Instellingen,
   type Presentatieadressen,
   type Sjablonen,
+  type Ldvadressen,
   bekendeSjablonen,
 } from './gedeeld.ts';
+
+// LDV-bron en de naam van zijn veld (ldvNmc enz.).
+const ldvVelden: [keyof Ldvadressen, string][] = [
+  ['nmc', 'ldvNmc'],
+  ['bldMagazijn', 'ldvBldMagazijn'],
+  ['rvoMagazijn', 'ldvRvoMagazijn'],
+  ['bus', 'ldvBus'],
+];
 
 // Keuzes in de lijsten met sjablonen.
 for (const menu of document.querySelectorAll<HTMLElement>('[data-sjablonen]')) {
@@ -106,6 +115,11 @@ function toon(i: Instellingen): void {
   for (const plek of formulier.querySelectorAll<HTMLElement>('[data-start]')) {
     plek.textContent = i.presentatieStart?.[plek.dataset.start as keyof Presentatieadressen] ?? '';
   }
+  for (const [sleutel, naam] of ldvVelden) zetWaarde(formulier, naam, i.ldv?.[sleutel] ?? '');
+  for (const plek of formulier.querySelectorAll<HTMLElement>('[data-ldv-afgeleid]')) {
+    const afgeleid = i.ldvAfgeleid?.[plek.dataset.ldvAfgeleid as keyof Ldvadressen];
+    plek.textContent = afgeleid || 'nog geen adres, want bij NMC ontbreekt een instelling.';
+  }
   zetWaarde(formulier, 'sjabloonHerinnering', i.sjablonen?.herinnering ?? '');
   zetWaarde(formulier, 'sjabloonMagazijn', i.sjablonen?.magazijn ?? '');
   zetWaarde(formulier, 'demoVoornaam', i.demoVoornaam ?? '');
@@ -145,6 +159,7 @@ bijVersturen(formulier, async () => {
       demoEmailAan: waarde(formulier, 'demoEmailAan') !== 'uit',
       sjablonen: { herinnering: waarde(formulier, 'sjabloonHerinnering'), magazijn: waarde(formulier, 'sjabloonMagazijn') },
       demoVoornaam: waarde(formulier, 'demoVoornaam'),
+      ldv: Object.fromEntries(ldvVelden.map(([sleutel, naam]) => [sleutel, waarde(formulier, naam)])),
       presentatie: Object.fromEntries(presentatieVelden.map(([sleutel, naam]) => [sleutel, waarde(formulier, naam)])),
     }),
   });

@@ -85,6 +85,52 @@
             </nldd-form-section>
 
             <nldd-form-section
+              text="Logboek dataverwerkingen"
+              supporting-text="Voor Gegevensdeling en dataverwerking in het MOZa-portaal. Vul het volledige adres in, tot en met /verwerkingen. Laat je een veld leeg, dan leidt de app het adres af van het adres van de dienst."
+            >
+              <nldd-form-field
+                label="Logboek van de NMC"
+                optional
+              >
+                <nldd-text-field
+                  name="ldvNmc"
+                  type="url"
+                ></nldd-text-field>
+                <nldd-form-field-help-text>Ingevuld: altijd zonder FSC. Leeg: <span data-ldv-afgeleid="nmc"></span></nldd-form-field-help-text>
+              </nldd-form-field>
+              <nldd-form-field
+                label="Logboek van magazijn B (Belastingdienst)"
+                optional
+              >
+                <nldd-text-field
+                  name="ldvBldMagazijn"
+                  type="url"
+                ></nldd-text-field>
+                <nldd-form-field-help-text>Leeg: <span data-ldv-afgeleid="bldMagazijn"></span></nldd-form-field-help-text>
+              </nldd-form-field>
+              <nldd-form-field
+                label="Logboek van magazijn A (RVO)"
+                optional
+              >
+                <nldd-text-field
+                  name="ldvRvoMagazijn"
+                  type="url"
+                ></nldd-text-field>
+                <nldd-form-field-help-text>Leeg: <span data-ldv-afgeleid="rvoMagazijn"></span></nldd-form-field-help-text>
+              </nldd-form-field>
+              <nldd-form-field
+                label="Logboek van de berichtenuitvraag (BUS)"
+                optional
+              >
+                <nldd-text-field
+                  name="ldvBus"
+                  type="url"
+                ></nldd-text-field>
+                <nldd-form-field-help-text>Leeg: <span data-ldv-afgeleid="bus"></span></nldd-form-field-help-text>
+              </nldd-form-field>
+            </nldd-form-section>
+
+            <nldd-form-section
               text="Berichtenmagazijn"
               supporting-text="Voor het plaatsen van berichten op het werkscherm."
             >
