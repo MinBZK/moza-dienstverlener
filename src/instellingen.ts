@@ -7,7 +7,19 @@ import {
   zetWaarde,
   type Instellingen,
   type Presentatieadressen,
+  type Sjablonen,
+  bekendeSjablonen,
 } from './gedeeld.ts';
+
+// Keuzes in de lijsten met sjablonen.
+for (const menu of document.querySelectorAll<HTMLElement>('[data-sjablonen]')) {
+  for (const naam of bekendeSjablonen) {
+    const item = document.createElement('nldd-menu-item');
+    item.setAttribute('text', naam);
+    item.setAttribute('value', naam);
+    menu.append(item);
+  }
+}
 
 // Presentatie-adres en de naam van zijn veld (presentatieBldMagazijn enz.).
 const presentatieVelden: [keyof Presentatieadressen, string][] = [
@@ -94,6 +106,12 @@ function toon(i: Instellingen): void {
   for (const plek of formulier.querySelectorAll<HTMLElement>('[data-start]')) {
     plek.textContent = i.presentatieStart?.[plek.dataset.start as keyof Presentatieadressen] ?? '';
   }
+  zetWaarde(formulier, 'sjabloonHerinnering', i.sjablonen?.herinnering ?? '');
+  zetWaarde(formulier, 'sjabloonMagazijn', i.sjablonen?.magazijn ?? '');
+  zetWaarde(formulier, 'demoVoornaam', i.demoVoornaam ?? '');
+  for (const plek of formulier.querySelectorAll<HTMLElement>('[data-sjabloon-start]')) {
+    plek.textContent = i.sjablonenStart?.[plek.dataset.sjabloonStart as keyof Sjablonen] ?? '';
+  }
   zetWaarde(formulier, 'outwayAdres', i.outwayAdres);
   zetWaarde(formulier, 'afzender', i.afzender);
   zetWaarde(formulier, 'terugmeldadres', i.terugmeldadres);
@@ -125,6 +143,8 @@ bijVersturen(formulier, async () => {
       terugmeldadres: waarde(formulier, 'terugmeldadres'),
       demoEmail: waarde(formulier, 'demoEmail'),
       demoEmailAan: waarde(formulier, 'demoEmailAan') !== 'uit',
+      sjablonen: { herinnering: waarde(formulier, 'sjabloonHerinnering'), magazijn: waarde(formulier, 'sjabloonMagazijn') },
+      demoVoornaam: waarde(formulier, 'demoVoornaam'),
       presentatie: Object.fromEntries(presentatieVelden.map(([sleutel, naam]) => [sleutel, waarde(formulier, naam)])),
     }),
   });
