@@ -15,7 +15,7 @@ const deel = (begin: string, eind: string) => {
 test('de kop toont het logo, de naam, de ondertitel en de navigatie', () => {
   const kop = deel('<nldd-skip-link', '</nldd-skip-link>');
   assert.match(kop, /<nldd-top-navigation-bar/);
-  assert.match(kop, />TestDienstverlener</);
+  assert.match(kop, />Mock Dienstverlener</);
   assert.match(kop, />Testomgeving voor de Notificatiedienst</);
   assert.match(kop, /<nav[^>]*aria-label="[^"]+"[^>]*>\s*<ul\s+id="tabs"/);
 });
@@ -24,12 +24,21 @@ test('de voet noemt de testomgeving en verwijst naar de startpagina', () => {
   const voet = deel('slot="footer"', '</nldd-page>');
   assert.match(voet, /testomgeving/);
   assert.match(voet, /<a\s[^>]*href="\/"/);
+  assert.match(voet, />Mock Dienstverlener</);
 });
 
-test('TestDienstverlener is de enige naam van de eigenaar, ook in de paginatitel', async () => {
-  assert.match(pagina, /<title>[^<]*TestDienstverlener<\/title>/);
+test('de demopagina buiten /nmc houden hun eigen spelling Mock-dienstverlener', async () => {
+  for (const bestand of ['index.html', 'instellingen.html', 'portaal.html', 'scenario.html', 'werkscherm.html']) {
+    const tekst = await lees(bestand);
+    assert.match(tekst, /Mock-dienstverlener/, bestand);
+    assert.doesNotMatch(tekst, /Mock Dienstverlener/, bestand);
+  }
+});
+
+test('Mock Dienstverlener is de enige naam van de eigenaar, ook in de paginatitel', async () => {
+  assert.match(pagina, /<title>[^<]*Mock Dienstverlener<\/title>/);
   const scherm = await lees('src/nmc.ts');
-  assert.match(scherm, /document\.title = .*TestDienstverlener/);
+  assert.match(scherm, /document\.title = .*Mock Dienstverlener/);
   for (const tekst of [pagina, scherm]) assert.doesNotMatch(tekst, /Mock-dienstverlener/);
 });
 

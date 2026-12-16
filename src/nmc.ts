@@ -266,7 +266,7 @@ function koppelTabs(tabs: Tab[], panelen: Map<string, HTMLElement>, events: Retu
 
   let eerste = true;
   const toonTab = (tab: Tab) => {
-    document.title = `${tab.titel} · NMC testen · TestDienstverlener`;
+    document.title = `${tab.titel} · NMC testen · Mock Dienstverlener`;
     element<HTMLElement>('#kop').textContent = `NMC testen: ${tab.titel}`;
     element<HTMLElement>('#uitleg').textContent = tab.uitleg;
     for (const [id, a] of links) {
