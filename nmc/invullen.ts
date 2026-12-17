@@ -42,3 +42,34 @@ export function bewaar(waarden: Waarden, aanroep: Aanroep, verstuurd: string, an
   }
   return nieuw;
 }
+
+export type Opslag = Pick<Storage, 'getItem' | 'setItem'>;
+
+// Onthoudt de waarden per omgeving. Ids en cursors gaan naar de opslag van de browser; de receipt
+// blijft in het geheugen, want die kan een e-mailadres bevatten (`to`).
+export function maakWaardenopslag(opslag: Opslag) {
+  const inGeheugen = new Map<string, string>();
+  const sleutel = (omgeving: string) => `nmc-test:${omgeving}`;
+
+  function lees(omgeving: string): Waarden {
+    let opgeslagen: Waarden = {};
+    try {
+      opgeslagen = (JSON.parse(opslag.getItem(sleutel(omgeving)) ?? '{}') ?? {}) as Waarden;
+    } catch {
+      // onleesbaar: begin leeg
+    }
+    // Een receipt uit een eerdere versie in de opslag telt niet mee.
+    const { receipt: _, ...rest } = opgeslagen;
+    const receipt = inGeheugen.get(omgeving);
+    return receipt === undefined ? rest : { ...rest, receipt };
+  }
+
+  function schrijf(omgeving: string, waarden: Waarden): void {
+    const { receipt, ...rest } = waarden;
+    if (receipt === undefined) inGeheugen.delete(omgeving);
+    else inGeheugen.set(omgeving, receipt);
+    opslag.setItem(sleutel(omgeving), JSON.stringify(rest));
+  }
+
+  return { lees, schrijf };
+}

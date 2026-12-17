@@ -6,7 +6,7 @@ const inhoud = { b: 2000, h: 600 };
 const beeld = { b: 1000, h: 400 };
 const stap = { x: 900, y: 100, b: 400, h: 200 };
 
-// The point of the diagram that is shown at a point of the view.
+// Het punt van het diagram dat op een punt van het beeld te zien is.
 const onder = (z: Zicht, p: { x: number; y: number }) => ({ x: (p.x - z.x) / z.schaal, y: (p.y - z.y) / z.schaal });
 const bijna = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-6, `${a} is not ${b}`);
 
@@ -16,7 +16,7 @@ function zichtOpStap() {
   return z;
 }
 
-test('zooming keeps the point under the pointer in place', () => {
+test('zoomen houdt het punt onder de aanwijzer op zijn plek', () => {
   const van = { x: -400, y: -50, schaal: 1 };
   const punt = { x: 300, y: 120 };
   const naar = zoomNaar(van, 1.5, punt, inhoud, beeld);
@@ -25,44 +25,44 @@ test('zooming keeps the point under the pointer in place', () => {
   bijna(onder(naar, punt).y, onder(van, punt).y);
 });
 
-test('zooming stops at the whole diagram and at the upper limit', () => {
+test('zoomen stopt bij het hele diagram en bij de bovengrens', () => {
   const van = { x: 0, y: 0, schaal: 1 };
   assert.equal(minSchaal(inhoud, beeld), 0.5);
   assert.equal(zoomNaar(van, 0.01, { x: 0, y: 0 }, inhoud, beeld).schaal, 0.5);
   assert.equal(zoomNaar(van, 100, { x: 0, y: 0 }, inhoud, beeld).schaal, maxSchaal);
-  assert.equal(minSchaal({ b: 100, h: 100 }, beeld), 1, 'a small diagram is not enlarged to fill the view');
+  assert.equal(minSchaal({ b: 100, h: 100 }, beeld), 1, 'een klein diagram wordt niet vergroot om het beeld te vullen');
 });
 
-test('the centre of the view never leaves the diagram', () => {
+test('het midden van het beeld komt nooit buiten het diagram', () => {
   assert.deepEqual(begrens({ x: 9999, y: 9999, schaal: 1 }, inhoud, beeld), { x: 500, y: 200, schaal: 1 });
   assert.deepEqual(begrens({ x: -9999, y: -9999, schaal: 1 }, inhoud, beeld), { x: -1500, y: -400, schaal: 1 });
   const goed = { x: -300, y: -20, schaal: 1 };
   assert.deepEqual(begrens(goed, inhoud, beeld), goed);
 });
 
-test('a block outside the view moves in with a margin, one inside stays', () => {
+test('een blok buiten beeld schuift in beeld met een marge, een blok in beeld blijft staan', () => {
   const z = { x: 0, y: 0, schaal: 1 };
   assert.deepEqual(inBeeld(z, { x: 100, y: 100, b: 176, h: 96 }, beeld), z);
   assert.deepEqual(inBeeld(z, { x: 1100, y: 350, b: 176, h: 96 }, beeld), { x: -300, y: -70, schaal: 1 });
   assert.deepEqual(inBeeld({ x: -800, y: 0, schaal: 1 }, { x: 100, y: 100, b: 176, h: 96 }, beeld), { x: -76, y: 0, schaal: 1 });
   const groot = inBeeld({ x: 0, y: 0, schaal: 2 }, { x: 600, y: 0, b: 600, h: 96 }, beeld);
-  assert.equal(groot.x, 500 - 900 * 2, 'too wide for the view: centred');
+  assert.equal(groot.x, 500 - 900 * 2, 'te breed voor het beeld: gecentreerd');
 });
 
-test('a run starts with following, and the view goes along with the step', () => {
+test('een run begint met volgen, en het beeld gaat mee met de stap', () => {
   const z = zichtOpStap();
   assert.equal(z.wijze(), 'volgen');
   assert.deepEqual(z.bereken(inhoud, beeld, stap), { x: -600, y: 0, schaal: 1 });
   assert.deepEqual(z.bereken(inhoud, beeld, { ...stap, x: 1100 }), { x: -800, y: 0, schaal: 1 });
-  assert.equal(z.bereken(inhoud, beeld, undefined).schaal, 0.5, 'without a step: the whole diagram');
+  assert.equal(z.bereken(inhoud, beeld, undefined).schaal, 0.5, 'zonder stap: het hele diagram');
 });
 
 for (const [naam, actie] of [
-  ['moving', (z) => z.schuif(30, -20)],
-  ['zooming', (z) => z.zoom(1.5, { x: 10, y: 10 })],
-  ['pinching', (z) => z.knijp([{ x: 0, y: 0 }, { x: 100, y: 0 }], [{ x: 0, y: 0 }, { x: 120, y: 0 }])],
+  ['schuiven', (z) => z.schuif(30, -20)],
+  ['zoomen', (z) => z.zoom(1.5, { x: 10, y: 10 })],
+  ['knijpen', (z) => z.knijp([{ x: 0, y: 0 }, { x: 100, y: 0 }], [{ x: 0, y: 0 }, { x: 120, y: 0 }])],
 ] as [string, (z: ReturnType<typeof maakZicht>) => void][]) {
-  test(`${naam} stops following; the view stays when the run goes on, until following is turned on again`, () => {
+  test(`${naam} stopt het volgen; het beeld blijft als de run doorgaat, tot volgen weer aan gaat`, () => {
     const z = zichtOpStap();
     const voor = z.nu();
     actie(z);
@@ -77,14 +77,14 @@ for (const [naam, actie] of [
   });
 }
 
-test('the whole diagram stays whole when the run goes on', () => {
+test('het hele diagram blijft heel als de run doorgaat', () => {
   const z = zichtOpStap();
   z.toonGeheel();
   assert.equal(z.wijze(), 'geheel');
   assert.deepEqual(z.bereken(inhoud, beeld, stap), { x: 0, y: 50, schaal: 0.5 });
 });
 
-test('a new run follows again after a view by hand or the whole diagram', () => {
+test('een nieuwe run volgt weer na een zelf gekozen beeld of het hele diagram', () => {
   const z = zichtOpStap();
   for (const actie of [() => z.schuif(30, 0), z.toonGeheel]) {
     actie();
@@ -93,7 +93,7 @@ test('a new run follows again after a view by hand or the whole diagram', () => 
   }
 });
 
-test('turning following off keeps the view where it is', () => {
+test('volgen uitzetten houdt het beeld waar het is', () => {
   const z = zichtOpStap();
   const voor = z.nu();
   z.stopVolgen();
@@ -101,7 +101,7 @@ test('turning following off keeps the view where it is', () => {
   assert.deepEqual(z.bereken(inhoud, beeld, { ...stap, x: 1500 }), voor);
 });
 
-test('following that the user turned off stays off in a new run, until it is turned on again', () => {
+test('volgen dat de gebruiker uitzette, blijft uit in een nieuwe run, tot het weer aan gaat', () => {
   const z = maakZicht();
   z.stopVolgen();
   z.nieuweRun();
@@ -114,14 +114,14 @@ test('following that the user turned off stays off in a new run, until it is tur
   assert.equal(z.wijze(), 'volgen');
 });
 
-test('turning following off in the whole diagram keeps the whole diagram', () => {
+test('volgen uitzetten in het hele diagram houdt het hele diagram', () => {
   const z = zichtOpStap();
   z.toonGeheel();
   z.stopVolgen();
   assert.equal(z.wijze(), 'geheel');
 });
 
-test('moving follows the hand exactly, up to the edge', () => {
+test('schuiven volgt de hand precies, tot aan de rand', () => {
   const z = zichtOpStap();
   z.schuif(30, -20);
   assert.deepEqual(z.nu(), { x: -570, y: -20, schaal: 1 });
@@ -129,7 +129,7 @@ test('moving follows the hand exactly, up to the edge', () => {
   assert.equal(z.nu().x, 500);
 });
 
-test('zooming without a point goes towards the centre of the view', () => {
+test('zoomen zonder punt gaat naar het midden van het beeld', () => {
   const z = zichtOpStap();
   const midden = { x: 500, y: 200 };
   const voor = onder(z.nu(), midden);
@@ -137,7 +137,7 @@ test('zooming without a point goes towards the centre of the view', () => {
   assert.deepEqual(onder(z.nu(), midden), voor);
 });
 
-test('two fingers move and zoom at once: what was between them stays between them', () => {
+test('twee vingers schuiven en zoomen tegelijk: wat ertussen lag, blijft ertussen', () => {
   const z = zichtOpStap();
   const voor = onder(z.nu(), { x: 500, y: 200 });
   z.knijp([{ x: 450, y: 200 }, { x: 550, y: 200 }], [{ x: 465, y: 230 }, { x: 615, y: 230 }]);
@@ -146,10 +146,10 @@ test('two fingers move and zoom at once: what was between them stays between the
   bijna(na.x, voor.x);
   bijna(na.y, voor.y);
   z.knijp([{ x: 5, y: 5 }, { x: 5, y: 5 }], [{ x: 5, y: 5 }, { x: 9, y: 5 }]);
-  assert.equal(z.nu().schaal, 1.5, 'fingers on one point do not zoom');
+  assert.equal(z.nu().schaal, 1.5, 'vingers op één punt zoomen niet');
 });
 
-test('keyboard focus shows the block while following, and only moves a view by hand when needed', () => {
+test('focus met het toetsenbord toont het blok tijdens volgen, en schuift een zelf gekozen beeld alleen als het moet', () => {
   const blok = { x: 1700, y: 100, b: 176, h: 96 };
   const z = zichtOpStap();
   const volgt = z.nu();
@@ -168,14 +168,14 @@ test('keyboard focus shows the block while following, and only moves a view by h
   assert.deepEqual(z.bereken(inhoud, beeld, stap), erbij);
 });
 
-test('a choice of the user goes before the block with the focus', () => {
+test('een keuze van de gebruiker gaat voor het blok met de focus', () => {
   const z = zichtOpStap();
   z.focus({ x: 1700, y: 100, b: 176, h: 96 });
   z.toonGeheel();
   assert.equal(z.bereken(inhoud, beeld, stap).schaal, 0.5);
 });
 
-test('a smaller view keeps the zoom limits and the diagram in view', () => {
+test('een kleiner beeld houdt de zoomgrenzen en het diagram in beeld', () => {
   const z = zichtOpStap();
   z.schuif(-99999, 0);
   const klein = { b: 300, h: 400 };
@@ -183,7 +183,7 @@ test('a smaller view keeps the zoom limits and the diagram in view', () => {
   assert.ok(z.nu().x + inhoud.b * z.nu().schaal >= klein.b / 2);
 });
 
-test('taking over during an animation starts from what is on the screen', () => {
+test('overnemen tijdens een animatie begint bij wat op het scherm staat', () => {
   const z = zichtOpStap();
   z.neemOver({ x: -300, y: -10, schaal: 0.8 });
   z.schuif(5, 0);

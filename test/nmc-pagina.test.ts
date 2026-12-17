@@ -35,11 +35,10 @@ test('de demopagina buiten /nmc houden hun eigen spelling Mock-dienstverlener', 
   }
 });
 
-test('Mock Dienstverlener is de enige naam van de eigenaar, ook in de paginatitel', async () => {
+// De titel die het script per tab zet, toetst nmc-scherm.test.ts.
+test('Mock Dienstverlener is de enige naam van de eigenaar, ook in de paginatitel', () => {
   assert.match(pagina, /<title>[^<]*Mock Dienstverlener<\/title>/);
-  const scherm = await lees('src/nmc.ts');
-  assert.match(scherm, /document\.title = .*Mock Dienstverlener/);
-  for (const tekst of [pagina, scherm]) assert.doesNotMatch(tekst, /Mock-dienstverlener/);
+  assert.doesNotMatch(pagina, /Mock-dienstverlener/);
 });
 
 test('er is één h1, en de omgeving staat boven de aanroepen', () => {
@@ -59,8 +58,8 @@ test('de pagina en haar stijl laden niets van een andere server', async () => {
   for (const tekst of [pagina, await lees('src/nmc.css')]) assert.doesNotMatch(tekst, /(?:https?:)?\/\/[a-z0-9]/i);
 });
 
-test('de actieve tab is gemarkeerd met aria-current en onderstreept, niet alleen met kleur', async () => {
-  assert.match(await lees('src/nmc.ts'), /setAttribute\('aria-current', 'page'\)/);
+// Dat het script aria-current zet, toetst nmc-scherm.test.ts.
+test('de actieve tab is onderstreept, niet alleen met kleur gemarkeerd', async () => {
   const stijl = await lees('src/nmc.css');
   const gewoon = stijl.match(/\.nmc-navigatie a \{([^}]*)\}/)?.[1] ?? '';
   const actief = stijl.match(/\.nmc-navigatie a\[aria-current\] \{([^}]*)\}/)?.[1] ?? '';
@@ -68,36 +67,9 @@ test('de actieve tab is gemarkeerd met aria-current en onderstreept, niet alleen
   assert.match(actief, /text-decoration: underline/);
 });
 
-test('een tabwissel laadt de pagina niet en is te horen voor een schermlezer', async () => {
-  const scherm = await lees('src/nmc.ts');
-  assert.match(scherm, /wisseltOpPagina\(/);
-  assert.match(scherm, /addEventListener\('popstate'/);
-  assert.doesNotMatch(scherm, /location\.(assign|href =|reload)/);
+// Wat het script met deze meldingen doet, toetst nmc-scherm.test.ts.
+test('een tabwissel en de voortgang van een run hebben elk een statusmelding buiten de panelen', () => {
   assert.match(pagina, /<nldd-visually-hidden>\s*<p\s+id="tab-melding"\s+role="status"/);
-});
-
-test('hulp, webhook en het ophalen van events volgen de getoonde tab; alle tabs staan op de pagina', async () => {
-  const scherm = await lees('src/nmc.ts');
-  const toonTab = scherm.slice(scherm.indexOf('const toonTab'), scherm.indexOf('const wissel ='));
-  assert.match(toonTab, /#hulp'\)\.hidden = tab\.id !== 'notifynl-callback'/);
-  assert.match(toonTab, /#webhook'\)\.hidden = tab\.id !== 'webhook'/);
-  assert.match(toonTab, /if \(tab\.id === 'webhook'\) events\.aan\(\);\s*else events\.uit\(\);/);
-  assert.match(toonTab, /p\.hidden = id !== tab\.id/);
-  assert.doesNotMatch(scherm, /setInterval\(/, 'events gaan alleen via herhaal, met hoogstens één timer');
-  assert.match(scherm, /config\.aanroepen\.map\(\(a\) =>/, 'formulieren van alle tabs, niet alleen de getoonde');
-  assert.equal(scherm.match(/\/api\/nmc-test\/configuratie/g)?.length, 1, 'de configuratie wordt één keer opgehaald');
-});
-
-test('de voortgang van een run is te horen buiten de panelen, en een poll niet', async () => {
   assert.match(pagina, /<nldd-visually-hidden>\s*<p\s+id="run-melding"\s+role="status"/);
-  const scherm = await lees('src/usecases.ts');
-  assert.match(scherm, /meldingVan\(run\)/);
-  // Een banner meldt zichzelf aan de schermlezer; in de stappen zou dat bij elke poll gebeuren.
-  assert.doesNotMatch(scherm.slice(scherm.indexOf('function maakStap')), /nldd-banner/);
-});
-
-test('het scherm van de use cases maakt formulieren van de lijst, en noemt geen use case zelf', async () => {
-  const scherm = await lees('src/usecases.ts');
-  assert.match(scherm, /useCases\.map\(/);
-  assert.doesNotMatch(scherm, /centraal/i);
+  assert.ok(pagina.indexOf('id="run-melding"') < pagina.indexOf('id="aanroepen"'));
 });

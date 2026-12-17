@@ -1,5 +1,6 @@
 // Controleert de JWT op een webhook-levering van de NMC, volgens de callback `webhook` in de
-// OpenAPI-spec: RS256, met een sleutel uit de JWKS, voor dit adres, deze body en deze cursor.
+// OpenAPI-spec: RS256, met een sleutel uit de JWKS, voor dit adres, deze body en deze cursor. De
+// spec belooft geen iss, en de NMC stelt hem per omgeving in; die telt daarom niet mee.
 
 import { createHash, createPublicKey, timingSafeEqual, verify, type JsonWebKey } from 'node:crypto';
 
@@ -8,7 +9,6 @@ export type Jwks = { keys: Jwk[]; maxAge: number };
 export type Levering = { authorization: string | undefined; cursor: string | undefined; body: Buffer };
 export type Controle = { ok: true; omgevingen: string[]; kid: string } | { ok: false; reden: string; tijdelijk?: boolean };
 
-const uitgever = 'https://mijnoverheidzakelijk.nl/nmc';
 const klokmargeS = 30;
 // Iedereen kan /events aanroepen; dit begrenst hoe vaak dat een aanroep naar de NMC oplevert.
 const wachttijdMs = 30_000;
@@ -49,7 +49,6 @@ function hashKlopt(claim: unknown, body: Buffer): boolean {
 
 // De reden waarom de claims niet bij deze levering horen, of undefined als ze kloppen.
 function claimfout(claims: Jwt['claims'], { cursor, body }: Levering, webhookUrl: string, nuS: number): string | undefined {
-  if (claims.iss !== uitgever) return 'iss klopt niet';
   if (claims.aud !== webhookUrl && !(Array.isArray(claims.aud) && claims.aud.includes(webhookUrl))) return 'aud is niet het adres van deze mock';
   if (typeof claims.exp !== 'number' || claims.exp + klokmargeS < nuS) return 'de JWT is verlopen';
   if (!hashKlopt(claims.body_sha256, body)) return 'body_sha256 klopt niet';

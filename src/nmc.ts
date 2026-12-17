@@ -1,7 +1,8 @@
 // Scherm van de NMC-testsectie. De tabs en aanroepen komen van de server (nmc/aanroepen.ts).
 import { bijVersturen, element, waarde, zetWaarde } from './gedeeld.ts';
 import type { Aanroep, Tab, WaardeNaam, Waarden } from '../nmc/aanroepen.ts';
-import { bewaar, vulBodyIn, vulQueryIn } from '../nmc/invullen.ts';
+import { koppelHerstel, leestEvents, maakFormulierInvoer } from '../nmc/invoer.ts';
+import { bewaar, maakWaardenopslag } from '../nmc/invullen.ts';
 import type { Lijststand } from '../nmc/omgevingslijst.ts';
 import { herhaal, maakTabwissel, tabPad, wisseltOpPagina } from '../nmc/tabwissel.ts';
 import type { OntvangenEvent } from '../nmc/sectie.ts';
@@ -22,17 +23,9 @@ const verbindingTekst: Record<string, string> = {
 
 // --- Onthouden waarden, per omgeving --------------------------------------
 
-const sleutel = (omgeving: string) => `nmc-test:${omgeving}`;
-
-function leesWaarden(omgeving: string): Waarden {
-  try {
-    return (JSON.parse(localStorage.getItem(sleutel(omgeving)) ?? '{}') ?? {}) as Waarden;
-  } catch {
-    return {};
-  }
-}
-
-const schrijfWaarden = (omgeving: string, waarden: Waarden) => localStorage.setItem(sleutel(omgeving), JSON.stringify(waarden));
+const waardenopslag = maakWaardenopslag(localStorage);
+const leesWaarden = waardenopslag.lees;
+const schrijfWaarden = waardenopslag.schrijf;
 
 // --- Overgangen in een gelezen pagina ----------------------------------------
 
@@ -54,7 +47,7 @@ function overgangen(body: string, notificatieId: string): string {
 function maakFormulier(aanroep: Aanroep, huidige: () => Omgeving, naUitkomst: (gewijzigd: WaardeNaam[]) => void): Formulier & { el: HTMLElement } {
   const queryvelden = Object.keys(aanroep.query ?? {});
   const invulvelden = Object.entries(aanroep.invulvelden ?? {}) as [WaardeNaam, string][];
-  const leest = aanroep.onthoudt?.includes('cursor');
+  const leest = leestEvents(aanroep);
   const heeftBody = aanroep.body !== undefined;
 
   const form = maak('nldd-form', { name: aanroep.id });
@@ -79,7 +72,8 @@ function maakFormulier(aanroep: Aanroep, huidige: () => Omgeving, naUitkomst: (g
   }
 
   const knop = maak('nldd-button', { appearance: 'primary', type: 'submit', text: 'Verstuur', 'loading-text': 'Bezig met versturen', 'accessible-label': `Verstuur: ${aanroep.titel}` });
-  form.append(maak('nldd-form-actions', {}, maak('nldd-button-group', {}, knop)));
+  const herstel = maak('nldd-button', { appearance: 'secondary', type: 'button', text: 'Voorbeeld herstellen', 'accessible-label': `Voorbeeld herstellen: ${aanroep.titel}`, hidden: '' });
+  form.append(maak('nldd-form-actions', {}, maak('nldd-button-group', {}, knop, herstel)));
 
   const uitkomst = maak('nldd-container', { gap: '8' });
   const el = maak('nldd-card', {}, maak('nldd-container', { gap: '16', padding: '24', 'sm-padding': '16' },
@@ -90,15 +84,17 @@ function maakFormulier(aanroep: Aanroep, huidige: () => Omgeving, naUitkomst: (g
     uitkomst,
   ));
 
-  // Zonder `gewijzigd` alles, anders alleen de velden die van die waarden afhangen.
+  const invoer = maakFormulierInvoer(aanroep, (naam) => waarde(form, naam), (naam, inhoud) => zetWaarde(form, naam, inhoud));
+
+  const toonHerstel = koppelHerstel(form, herstel, invoer, () => leesWaarden(huidige().id), {
+    opKnop: () => herstel.contains(document.activeElement),
+    // nldd-form zet zelf een <form name> om de velden, dus [name] vindt geen veld.
+    naarEersteVeld: () => form.querySelector<HTMLElement>('nldd-text-field, nldd-multi-line-text-field')?.focus(),
+  });
+
   function vul(gewijzigd?: WaardeNaam[]): void {
-    const waarden = leesWaarden(huidige().id);
-    const raakt = (naam: WaardeNaam) => !gewijzigd || gewijzigd.includes(naam);
-    for (const [naam] of invulvelden) if (raakt(naam)) zetWaarde(form, naam, waarden[naam] ?? '');
-    for (const [naam, w] of Object.entries(vulQueryIn(aanroep, waarden, gewijzigd))) zetWaarde(form, naam, w);
-    if (leest && raakt('notificatieId')) zetWaarde(form, 'notificatieId', waarden.notificatieId ?? '');
-    const body = vulBodyIn(aanroep, waarden, gewijzigd);
-    if (body !== undefined) zetWaarde(form, 'body', body);
+    invoer.vul(leesWaarden(huidige().id), gewijzigd);
+    toonHerstel();
   }
 
   bijVersturen(form, async () => {
@@ -246,7 +242,7 @@ async function start(): Promise<void> {
       config.lijst = nieuw.lijst;
       vulKeuze(keuze, config.omgevingen, eerder);
       toonLijststand(config.lijst);
-      // Alleen bij een andere omgeving, anders gaat weg wat er is ingevuld.
+      // Alleen bij een andere omgeving, anders verdwijnen de uitkomsten.
       if (keuze.value !== eerder) toonOmgeving();
     } catch (e) {
       toonLijststand(config.lijst, e instanceof Error ? e.message : String(e));

@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { aanroepen, fscTokenBody, tabs, useCaseAanroepen, type Aanroep, type Route } from './aanroepen.ts';
 import { geheimNaam, ontbreektVoor, type Configuratie, type Omgeving, type Verbinding } from './configuratie.ts';
-import { bewaarToken, haalToken, tokenBody, transactieId } from './fsc.ts';
+import { maakTokens, tokenBody, transactieId } from './fsc.ts';
 import { bodyVoorLog, tekstVoorLog, zonderGeheimen } from './masker.ts';
 import { maakOmgevingslijst, type Keuze } from './omgevingslijst.ts';
 import { foutTekst, verstuur, type Antwoord } from './verstuur.ts';
@@ -116,6 +116,7 @@ export function maakNmcSectie(config: Configuratie, poort: number, bijStatusmeld
   const { geheimen } = config;
   const lijst = config.lijst && maakOmgevingslijst(config.lijst, (regel) => log({ ...regel, url: tekstVoorLog(String(regel.url)) }));
   const events: OntvangenEvent[] = [];
+  const tokens = maakTokens();
   // Naar welke omgeving een notificatie ging. Previews erven de sleutel van latest, dus de
   // handtekening alleen wijst niet altijd één omgeving aan.
   const herkomst = new Map<string, string>();
@@ -160,7 +161,7 @@ export function maakNmcSectie(config: Configuratie, poort: number, bijStatusmeld
   async function viaVerbinding(o: Omgeving, verbinding: Verbinding, timeoutMs?: number): Promise<{ basis: string; headers: Record<string, string>; metTls: boolean }> {
     if (verbinding === 'direct') return { basis: o.nmcUrl, headers: {}, metTls: false };
     if (verbinding === 'outway') return { basis: o.fsc.outwayUrl, headers: { 'Fsc-Grant-Hash': o.outwayGrantHash }, metTls: false };
-    const fscToken = await haalToken(o, config.tls, (aanroep) => {
+    const fscToken = await tokens.haal(o, config.tls, (aanroep) => {
       log({ richting: 'uit', omgeving: o.id, aanroep: 'token-voor-aanroep', ...aanroep, fout: aanroep.fout && zonderGeheimen(aanroep.fout, geheimen) });
     }, timeoutMs);
     const token = { 'Fsc-Authorization': `Bearer ${fscToken}` };
@@ -205,7 +206,7 @@ export function maakNmcSectie(config: Configuratie, poort: number, bijStatusmeld
         tls: doel.metTls ? config.tls : undefined,
       });
       // Alleen een token voor de ingestelde grant is bruikbaar voor de andere aanroepen.
-      if (a.route === 'manager' && ruw.status === 200 && body === fscTokenBody) bewaarToken(o, ruw);
+      if (a.route === 'manager' && ruw.status === 200 && body === fscTokenBody) tokens.bewaar(o, ruw);
       if (ruw.status === 202) onthoudHerkomst(o.id, ruw.body);
       antwoord = toonbaarAntwoord(ruw, geheimen);
     } catch (e) {
@@ -303,9 +304,13 @@ export function maakNmcSectie(config: Configuratie, poort: number, bijStatusmeld
         return true;
       }
       const tekst = await leesBegrensd(req, maxInvoer);
+      if (!tekst) {
+        stuurJson(res, 413, { fout: 'De aanroep is groter dan 2 MB.' });
+        return true;
+      }
       let invoer: Record<string, unknown> = {};
       try {
-        invoer = JSON.parse(tekst?.toString('utf8') ?? '{}') ?? {};
+        invoer = JSON.parse(tekst.toString('utf8')) ?? {};
       } catch {
         // geen JSON: de omgeving is dan onbekend
       }

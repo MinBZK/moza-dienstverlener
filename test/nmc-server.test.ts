@@ -96,6 +96,18 @@ test('alleen bekende omgevingen, aanroepen en queryvelden', async () => {
   assert.equal(nmc.ontvangen.at(-1)!.url, '/api/nmc/v1/notificaties/events?cursor=onzin');
 });
 
+test('een aanroep boven 2 MB krijgt 413 en gaat niet naar de NMC; net eronder wel', async () => {
+  const eerder = nmc.ontvangen.length;
+  const met = (opvulling: number) => roepAan({ omgeving: 'stable', aanroep: 'decentraal', body: 'x'.repeat(opvulling) });
+  const leeg = JSON.stringify({ omgeving: 'stable', aanroep: 'decentraal', body: '' }).length;
+  const te = await met(2 * 1024 * 1024 - leeg + 1);
+  assert.equal(te.status, 413);
+  assert.match(te.uitkomst.fout, /2 MB/);
+  assert.equal(nmc.ontvangen.length, eerder);
+  assert.equal((await met(2 * 1024 * 1024 - leeg)).status, 200);
+  assert.equal(nmc.ontvangen.length, eerder + 1);
+});
+
 test('een leeg queryveld gaat niet mee', async () => {
   const { uitkomst } = await roepAan({ omgeving: 'stable', aanroep: 'wijzigingen-vervolg', query: { cursor: '', limiet: '100' } });
   assert.equal(nmc.ontvangen.at(-1)!.url, '/api/nmc/v1/notificaties/events?limiet=100');

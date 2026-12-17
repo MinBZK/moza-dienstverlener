@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { aanroepen, tabs } from '../nmc/aanroepen.ts';
-import { bewaar, vulBodyIn, vulQueryIn } from '../nmc/invullen.ts';
+import { bewaar, maakWaardenopslag, vulBodyIn, vulQueryIn } from '../nmc/invullen.ts';
 
 const vind = (id: string) => aanroepen.find((a) => a.id === id)!;
 const json = (id: string, waarden = {}) => JSON.parse(vulBodyIn(vind(id), waarden)!);
@@ -73,4 +73,36 @@ test('een bewaarde receipt wordt alleen opnieuw gevuld als de receipt zelf wijzi
   assert.equal(vulBodyIn(herhaling, { receipt: '{"id":"1"}', pogingId: 'p2' }, ['pogingId']), undefined);
   assert.equal(vulBodyIn(herhaling, { receipt: '{"id":"1"}' }, ['receipt']), '{"id":"1"}');
   assert.equal(JSON.parse(vulBodyIn(herhaling, { pogingId: 'p2' }, ['pogingId'])!).reference, 'p2');
+});
+
+// Een nagebootste localStorage.
+function opslag(begin: Record<string, string> = {}) {
+  const items = new Map(Object.entries(begin));
+  return { items, getItem: (k: string) => items.get(k) ?? null, setItem: (k: string, w: string) => void items.set(k, w) };
+}
+
+test('ids en cursors gaan per omgeving naar de opslag van de browser, de receipt niet', () => {
+  const o = opslag();
+  const waarden = maakWaardenopslag(o);
+  const receipt = '{"to":"iemand@example.nl","status":"delivered"}';
+  waarden.schrijf('stable', { notificatieId: 'n-1', cursor: 'c-1', receipt });
+  assert.deepEqual(JSON.parse(o.items.get('nmc-test:stable')!), { notificatieId: 'n-1', cursor: 'c-1' });
+  assert.ok(![...o.items.values()].some((w) => w.includes('iemand@example.nl')));
+  assert.deepEqual(waarden.lees('stable'), { notificatieId: 'n-1', cursor: 'c-1', receipt });
+  assert.deepEqual(waarden.lees('pr-1'), {});
+});
+
+test('na herladen is de receipt weg, en een receipt uit een oude opslag telt niet mee', () => {
+  const o = opslag({ 'nmc-test:stable': '{"cursor":"c-1","receipt":"oud"}' });
+  assert.deepEqual(maakWaardenopslag(o).lees('stable'), { cursor: 'c-1' });
+  const eerder = maakWaardenopslag(o);
+  eerder.schrijf('stable', { cursor: 'c-2', receipt: 'nieuw' });
+  assert.deepEqual(maakWaardenopslag(o).lees('stable'), { cursor: 'c-2' });
+  eerder.schrijf('stable', { cursor: 'c-3' });
+  assert.deepEqual(eerder.lees('stable'), { cursor: 'c-3' });
+});
+
+test('een onleesbare opslag geeft lege waarden', () => {
+  assert.deepEqual(maakWaardenopslag(opslag({ 'nmc-test:stable': '{kapot' })).lees('stable'), {});
+  assert.deepEqual(maakWaardenopslag(opslag({ 'nmc-test:stable': 'null' })).lees('stable'), {});
 });

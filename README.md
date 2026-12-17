@@ -148,6 +148,8 @@ Onder `/nmc` staat een testsectie met zes tabs. De tab [Use cases](#use-cases) v
 
 Wisselen van tab laadt de pagina niet opnieuw. Ingevulde velden, resultaten en de gekozen omgeving blijven staan, en een aanroep die nog loopt, maakt zijn werk af. Een `notificatieId` of cursor uit de ene tab staat daarna ook in de velden van de andere tabs die ervan afhangen. Elke tab houdt zijn eigen adres, dus terug en vooruit in de browser wisselen ook van tab. `/nmc` toont de eerste tab.
 
+Bij een andere omgeving blijft staan wat je zelf in een veld of body hebt getypt, zodat je hetzelfde verzoek naar meer omgevingen kunt sturen. Velden die je niet hebt gewijzigd, krijgen het voorbeeld met de onthouden waarden van de nieuwe omgeving. Resultaten verdwijnen, want die horen bij de vorige omgeving. Een waarde uit een antwoord overschrijft een gewijzigde body niet. Een gewijzigd formulier heeft een knop **Voorbeeld herstellen**, die het voorbeeld met de waarden van de gekozen omgeving terugzet. Na het herladen van de pagina staan de voorbeelden er weer.
+
 De sectie staat uit zolang `NMC_TEST_URL_PATROON` en `NMC_TEST_OMGEVINGEN` geen van beide zijn gezet; de rest van de app werkt dan zoals altijd. Staat ze aan, dan:
 
 - start de app alleen met `WACHTWOORD` en `TERUGMELDADRES`;
@@ -156,7 +158,7 @@ De sectie staat uit zolang `NMC_TEST_URL_PATROON` en `NMC_TEST_OMGEVINGEN` geen 
 - verwijst een adres van de sectie met een slash aan het eind, zoals `/nmc/` of `/nmc/webhook/`, met 308 door naar hetzelfde adres zonder slash. Een querystring blijft behouden;
 - verbieden `/nmc` en de pagina's eronder dat een andere site ze in een frame toont.
 
-Ontvangen events staan in het geheugen (maximaal 500) en zijn weg na een herstart. De laatste cursor en de ids bewaart de browser per omgeving.
+Ontvangen events staan in het geheugen (maximaal 500) en zijn weg na een herstart. De laatste cursor en de ids bewaart de browser per omgeving. De laatst verstuurde receipt (voor **Herhaling van delivered**) blijft alleen tot het herladen van de pagina, want die kan een e-mailadres bevatten.
 
 | Variabele | Betekenis |
 | --- | --- |

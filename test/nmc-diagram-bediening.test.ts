@@ -1,4 +1,4 @@
-// The input of the workflow diagram: src/diagram.ts runs here on a small imitation of the browser's DOM.
+// De bediening van het diagram van een run: src/diagram.ts draait hier op een kleine nabootsing van de DOM van de browser.
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Run } from '../nmc/run.ts';
@@ -67,7 +67,7 @@ Object.assign(globalThis, {
 });
 const { maakDiagram } = await import('../src/diagram.ts');
 
-// Capture from the top down, then bubble up, as in a browser.
+// Eerst van boven naar beneden (capture), dan terug omhoog (bubble), zoals in een browser.
 function stuur(doel: El, type: string, velden: Record<string, unknown> = {}): Gebeurtenis {
   const e: Gebeurtenis = {
     type, target: doel, gestopt: false, voorkomen: false, cancelable: true, ...velden,
@@ -147,7 +147,7 @@ beforeEach(() => {
   p = maakProef();
 });
 
-test('dragging with the mouse moves the diagram along, without animation, and turns following off', () => {
+test('slepen met de muis schuift het diagram mee, zonder animatie, en zet volgen uit', () => {
   const voor = p.zicht();
   assert.equal(p.stand(), 'Volgen staat aan.');
   stuur(p.beeld, 'pointerdown', muis(500, 200));
@@ -158,10 +158,10 @@ test('dragging with the mouse moves the diagram along, without animation, and tu
   assert.ok(p.direct());
   assert.equal(p.stand(), 'Volgen staat uit.');
   stuur(p.beeld, 'pointermove', muis(100, 100, { buttons: 0 }));
-  assert.equal(p.zicht().x, voor.x - 60, 'after the release the mouse moves nothing');
+  assert.equal(p.zicht().x, voor.x - 60, 'na het loslaten schuift de muis niets meer');
 });
 
-test('a drag that starts on a block opens nothing; a click and the Enter key do', () => {
+test('slepen vanaf een blok opent niets; een klik en de Enter-toets wel', () => {
   const blok = p.blok(1);
   stuur(blok, 'pointerdown', muis(500, 200));
   stuur(blok, 'pointermove', muis(450, 200));
@@ -169,25 +169,25 @@ test('a drag that starts on a block opens nothing; a click and the Enter key do'
   stuur(blok, 'click', { detail: 1 });
   assert.deepEqual(p.geopend, []);
   stuur(blok, 'click', { detail: 0 });
-  assert.deepEqual(p.geopend, [1], 'from the keyboard, right after a drag');
+  assert.deepEqual(p.geopend, [1], 'met het toetsenbord, direct na slepen');
 
   const voor = p.zicht();
   stuur(blok, 'pointerdown', muis(450, 200));
   stuur(blok, 'pointermove', muis(452, 201));
   stuur(blok, 'pointerup', muis(452, 201, { buttons: 0 }));
   stuur(blok, 'click', { detail: 1 });
-  assert.deepEqual(p.geopend, [1, 1], 'a shaky click is still a click');
+  assert.deepEqual(p.geopend, [1, 1], 'een klik met een trillende hand is nog steeds een klik');
   assert.deepEqual(p.zicht(), voor);
 });
 
-test('the right mouse button does not drag', () => {
+test('de rechtermuisknop sleept niet', () => {
   const voor = p.zicht();
   stuur(p.beeld, 'pointerdown', muis(500, 200, { button: 2, buttons: 2 }));
   stuur(p.beeld, 'pointermove', muis(400, 200, { buttons: 2 }));
   assert.deepEqual(p.zicht(), voor);
 });
 
-test('the wheel alone is left to the page; with Ctrl or Cmd it zooms towards the pointer', () => {
+test('het scrollwiel alleen is voor de pagina; met Ctrl of Cmd zoomt het naar de aanwijzer', () => {
   const voor = p.zicht();
   assert.equal(stuur(p.beeld, 'wheel', wiel()).voorkomen, false);
   assert.deepEqual(p.zicht(), voor);
@@ -204,7 +204,7 @@ test('the wheel alone is left to the page; with Ctrl or Cmd it zooms towards the
   assert.equal(p.stand(), 'Volgen staat uit.');
 });
 
-test('one finger is left to the page; two fingers move and zoom the diagram', () => {
+test('één vinger is voor de pagina; twee vingers schuiven en zoomen het diagram', () => {
   const voor = p.zicht();
   assert.equal(stuur(p.beeld, 'touchstart', vingers(p.beeld, [500, 200])).voorkomen, false);
   assert.equal(stuur(p.beeld, 'touchmove', vingers(p.beeld, [500, 150])).voorkomen, false);
@@ -219,7 +219,7 @@ test('one finger is left to the page; two fingers move and zoom the diagram', ()
   assert.equal(p.stand(), 'Volgen staat uit.');
 });
 
-test('a trackpad pinch in Safari zooms towards the pointer; during a touch its events add nothing', () => {
+test('knijpen op een trackpad in Safari zoomt naar de aanwijzer; tijdens een aanraking voegen die events niets toe', () => {
   const van = p.zicht();
   const gebaar = (scale: number) => ({ scale, clientX: 300, clientY: 120 });
   assert.equal(stuur(p.beeld, 'gesturestart', gebaar(1)).voorkomen, true);
@@ -237,9 +237,9 @@ test('a trackpad pinch in Safari zooms towards the pointer; during a touch its e
   assert.deepEqual(p.zicht(), naar);
 });
 
-test('the arrow keys move, + and - zoom and 0 shows the whole diagram', () => {
+test('de pijltjestoetsen schuiven, + en - zoomen en 0 toont het hele diagram', () => {
   const toets = (key: string, rest = {}) => stuur(p.beeld, 'keydown', { key, ctrlKey: false, metaKey: false, altKey: false, ...rest });
-  // Away from the edges, so that every key has room.
+  // Weg van de randen, zodat elke toets ruimte heeft.
   toets('ArrowRight');
   toets('ArrowRight');
   toets('ArrowRight');
@@ -255,7 +255,7 @@ test('the arrow keys move, + and - zoom and 0 shows the whole diagram', () => {
   bijna(p.zicht().schaal, schaal * 1.25);
   toets('-');
   bijna(p.zicht().schaal, schaal);
-  assert.equal(toets('+', { ctrlKey: true }).voorkomen, false, 'the zoom of the browser keeps working');
+  assert.equal(toets('+', { ctrlKey: true }).voorkomen, false, 'de zoom van de browser blijft werken');
   bijna(p.zicht().schaal, schaal);
   toets('0');
   assert.ok(p.zicht().schaal < 0.6);
@@ -263,7 +263,7 @@ test('the arrow keys move, + and - zoom and 0 shows the whole diagram', () => {
   assert.equal(p.stand(), 'Volgen staat uit.');
 });
 
-test('the buttons zoom and show the whole diagram and the switch follows the run again, with the camera animation', () => {
+test('de knoppen zoomen en tonen het hele diagram, en de schakelaar volgt de run weer, met de animatie van het beeld', () => {
   const begin = p.zicht();
   stuur(p.knop('Inzoomen'), 'click');
   bijna(p.zicht().schaal, begin.schaal * 1.25);
@@ -278,7 +278,7 @@ test('the buttons zoom and show the whole diagram and the switch follows the run
   assert.equal(p.stand(), 'Volgen staat aan.');
 });
 
-test('the switch is on by default and is there before a run; turned off then, the run starts with the whole diagram', () => {
+test('de schakelaar staat standaard aan en is er al vóór een run; staat hij dan uit, dan begint de run met het hele diagram', () => {
   p = maakProef(false);
   assert.equal(p.volgt(), true);
   p.zetVolgen(false);
@@ -291,7 +291,7 @@ test('the switch is on by default and is there before a run; turned off then, th
   assert.equal(p.volgt(), true);
 });
 
-test('turning the switch off keeps the view when the run goes on', () => {
+test('de schakelaar uitzetten houdt het beeld vast als de run doorgaat', () => {
   const voor = p.zicht();
   p.zetVolgen(false);
   p.loopDoor(3);
@@ -301,7 +301,7 @@ test('turning the switch off keeps the view when the run goes on', () => {
   assert.notDeepEqual(p.zicht(), voor);
 });
 
-test('moving by hand and the whole diagram turn the switch off; a new run turns it on again', () => {
+test('zelf schuiven en het hele diagram zetten de schakelaar uit; een nieuwe run zet hem weer aan', () => {
   for (const key of ['ArrowRight', '0']) {
     assert.equal(p.volgt(), true);
     stuur(p.beeld, 'keydown', { key });
@@ -311,7 +311,7 @@ test('moving by hand and the whole diagram turn the switch off; a new run turns 
   assert.equal(p.volgt(), true);
 });
 
-test('with reduced motion a run also follows, and goes on when the setting changes', () => {
+test('met minder beweging volgt een run ook, en gaat door als de instelling verandert', () => {
   rustig = true;
   p = maakProef();
   const voor = p.zicht();
@@ -322,7 +322,7 @@ test('with reduced motion a run also follows, and goes on when the setting chang
   assert.notDeepEqual(p.zicht(), voor);
 });
 
-test('a view by hand stays when the run goes on; one click returns to the step of now, and a new run follows', () => {
+test('een zelf gekozen beeld blijft als de run doorgaat; één klik gaat terug naar de huidige stap, en een nieuwe run volgt', () => {
   const begin = p.zicht();
   stuur(p.knop('Inzoomen'), 'click');
   const zelf = p.zicht();
@@ -338,10 +338,10 @@ test('a view by hand stays when the run goes on; one click returns to the step o
   assert.equal(p.stand(), 'Volgen staat aan.');
 });
 
-test('another tab and back keeps the view, also when the run went on', () => {
+test('naar een andere tab en terug houdt het beeld vast, ook als de run intussen doorging', () => {
   stuur(p.knop('Inzoomen'), 'click');
   const zelf = p.zicht();
-  // A hidden tab has no size.
+  // Een verborgen tab heeft geen afmetingen.
   p.beeld.clientWidth = 0;
   maatGewijzigd();
   p.loopDoor(3);
@@ -352,7 +352,7 @@ test('another tab and back keeps the view, also when the run went on', () => {
   assert.equal(p.stand(), 'Volgen staat uit.');
 });
 
-test('keyboard focus brings a block outside the view into view; a press with the mouse moves nothing', () => {
+test('focus met het toetsenbord haalt een blok buiten beeld in beeld; een muisklik schuift niets', () => {
   const inBeeld = (nr: number) => {
     const z = p.zicht();
     const links = z.x + parseFloat(p.blok(nr).style.left) * z.schaal;
@@ -368,7 +368,7 @@ test('keyboard focus brings a block outside the view into view; a press with the
     assert.deepEqual(p.zicht(), voor);
     focusZichtbaar = true;
     stuur(p.blok(laatste), 'focus');
-    assert.equal(inBeeld(laatste), true, zelf ? 'by hand' : 'following');
+    assert.equal(inBeeld(laatste), true, zelf ? 'zelf gekozen' : 'volgen');
     stuur(p.blok(laatste), 'blur');
   }
 });

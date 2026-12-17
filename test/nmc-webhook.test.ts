@@ -25,6 +25,13 @@ test('een levering van de NMC wordt aangenomen, met de omgeving van de sleutel',
   assert.deepEqual(uit, { ok: true, omgevingen: ['stable'], kid: 'k1' });
 });
 
+test('de uitgever telt niet mee: de spec belooft geen iss, en de NMC kan hem anders instellen', async () => {
+  const { lever } = opzet();
+  const { iss: _, ...zonderIss } = webhookClaims(url, body, 'c1');
+  assert.equal((await lever(maakJwt({ ...zonderIss, iss: 'https://ander.example.nl/nmc' }, sleutel))).ok, true);
+  assert.equal((await lever(maakJwt(zonderIss, sleutel))).ok, true);
+});
+
 test('een levering die niet klopt wordt geweigerd', async () => {
   const geldig = webhookClaims(url, body, 'c1');
   const { lever, controle } = opzet();
@@ -37,7 +44,6 @@ test('een levering die niet klopt wordt geweigerd', async () => {
     ['alg none', lever(maakJwt(geldig, sleutel, { alg: 'none' }))],
     ['alg HS256', lever(maakJwt(geldig, sleutel, { alg: 'HS256' }))],
     ['andere ontvanger', lever(maakJwt({ ...geldig, aud: 'https://ander.example.nl/events' }, sleutel))],
-    ['andere uitgever', lever(maakJwt({ ...geldig, iss: 'x' }, sleutel))],
     ['verlopen', lever(maakJwt({ ...geldig, exp: nu - 60 }, sleutel))],
     ['zonder exp', lever(maakJwt({ ...geldig, exp: undefined }, sleutel))],
     ['andere body', lever(maakJwt(geldig, sleutel), '[]')],

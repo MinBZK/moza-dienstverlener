@@ -263,31 +263,10 @@ test('met prefers-reduced-motion beweegt er niets', async () => {
   assert.match(rustig, /animation: none/);
 });
 
-test('the wheel alone and one finger keep scrolling the page', async () => {
-  const scherm = await lees('src/diagram.ts');
+// Het scrollwiel en één vinger zelf toetst nmc-diagram-bediening.test.ts; dit is de CSS ervoor.
+test('één vinger blijft de pagina scrollen', async () => {
   assert.match(await lees('src/nmc.css'), /\.nmc-diagram \{[^}]*touch-action: pan-x pan-y;/);
-  assert.match(scherm, /het scrolwiel alleen scrolt de pagina/);
 });
 
-test('the diagram has one button for each view action, with a Dutch name', async () => {
-  const scherm = await lees('src/diagram.ts');
-  for (const naam of ['Inzoomen', 'Uitzoomen', 'Toon het hele diagram', 'Volg de run in het diagram']) {
-    assert.equal(scherm.split(`'${naam}'`).length, 2, naam);
-  }
-});
-
-test('the switch for following stands above the run, outside the card that is hidden without a run', async () => {
-  assert.match(await lees('src/usecases.ts'), /delen: \[kaart\.volgen, kaart\.el,/);
-});
-
-test('de lijst met stappen staat onder het diagram en noemt wie het werk doet', async () => {
-  const scherm = await lees('src/usecases.ts');
-  assert.ok(scherm.indexOf('diagram.el,') < scherm.indexOf('    lijst,'));
-  assert.match(scherm, /`bij \$\{bij\}`/);
-});
-
-test('terug op de tab Use cases toont het diagram meteen de stap van nu', async () => {
-  const scherm = await lees('src/nmc.ts');
-  assert.match(scherm, /if \(tab\.id === 'use-cases'\) runs\.getoond\(\);/);
-  assert.match(await lees('src/diagram.ts'), /volger\.spring\(\)/);
-});
+// De knoppen, de schakelaar, de volgorde op de tab en de stap van nu na een tabwissel toetst
+// nmc-scherm.test.ts, met het diagram op de pagina.
