@@ -23,6 +23,8 @@ jobs:
         run: npm run build
       - name: nldd lint
         run: npm run lint
+      - name: Tests
+        run: npm test
 
   image:
     runs-on: ubuntu-latest

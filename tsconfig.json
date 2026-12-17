@@ -11,5 +11,5 @@
     "erasableSyntaxOnly": true,
     "skipLibCheck": true
   },
-  "include": ["server.ts", "bijlage.ts", "src"]
+  "include": ["server.ts", "bijlage.ts", "nmc", "src", "test"]
 }

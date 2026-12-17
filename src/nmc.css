@@ -1,0 +1,439 @@
+/* Opmaak van de NMC-testpagina's, in de stijl van mijnoverheidzakelijk.nl. Alleen wat het
+   designsysteem niet heeft: de naam naast het logo, de blauwe navigatiebalk en de blauwe voet. */
+
+:root {
+  --nmc-breedte: 1068px;
+  --nmc-marge: var(--semantics-page-sections-sm-margin-inline);
+  --nmc-huiskleur: var(--primitives-color-reference-lintblauw);
+  --nmc-op-huiskleur: #fff;
+}
+
+@media (min-width: 641px) {
+  :root {
+    --nmc-marge: var(--semantics-page-sections-md-margin-inline);
+  }
+}
+
+@media (min-width: 1008px) {
+  :root {
+    --nmc-marge: var(--semantics-page-sections-lg-margin-inline);
+  }
+}
+
+/* Zelfde breedte en marge als de secties van de pagina. */
+.nmc-binnen {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: calc(var(--nmc-breedte) + 2 * var(--nmc-marge));
+  margin-inline: auto;
+  padding-inline: var(--nmc-marge);
+}
+
+/* Kop */
+
+.nmc-kop {
+  position: relative;
+  padding-bottom: 1rem;
+}
+
+.nmc-kop p {
+  margin: 0;
+  font-size: 1.125rem;
+  line-height: 1.3;
+}
+
+.nmc-site {
+  padding-top: 0.75rem;
+}
+
+.nmc-naam {
+  font-weight: 700;
+}
+
+.nmc-naam a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.nmc-naam a:hover {
+  text-decoration: underline;
+}
+
+.nmc-naam a:focus-visible {
+  outline: var(--semantics-focus-ring-outline);
+  outline-offset: var(--semantics-focus-ring-outline-offset);
+}
+
+.nmc-ondertitel {
+  font-style: italic;
+}
+
+/* Vanaf hier past de naam links van het logo. */
+@media (min-width: 641px) {
+  .nmc-site {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    padding-top: 0;
+    pointer-events: none;
+  }
+
+  .nmc-site > div {
+    max-width: calc(50% - 3rem);
+    pointer-events: auto;
+  }
+}
+
+/* Stappen van een run */
+
+.nmc-stappen {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nmc-stappen > li {
+  padding-block: 1rem;
+  border-top: 1px solid var(--semantics-dividers-color, currentcolor);
+}
+
+.nmc-stap-kop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+}
+
+/* De cijfers even breed, zodat de tijd niet verspringt. */
+.nmc-stap-duur {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Navigatie en voet */
+
+.nmc-navigatie,
+.nmc-voet {
+  background-color: var(--nmc-huiskleur);
+  color: var(--nmc-op-huiskleur);
+}
+
+.nmc-navigatie a,
+.nmc-voet a {
+  color: inherit;
+}
+
+.nmc-navigatie a:focus-visible,
+.nmc-voet a:focus-visible {
+  outline: 2px solid var(--nmc-op-huiskleur);
+  outline-offset: 2px;
+}
+
+.nmc-navigatie ul {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1.5rem;
+  min-height: 55px;
+  align-items: center;
+  margin-block: 0;
+  list-style: none;
+}
+
+.nmc-navigatie a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 1.25rem;
+  line-height: 1.2;
+  text-decoration: none;
+}
+
+.nmc-navigatie a:hover {
+  text-decoration: underline;
+}
+
+.nmc-navigatie a[aria-current] {
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.25em;
+}
+
+.nmc-voet > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 1rem 3rem;
+  padding-block: 2rem;
+}
+
+.nmc-voet p {
+  margin: 0 0 0.5rem;
+}
+
+.nmc-voet .nmc-ondertitel {
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+.nmc-voet a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
+
+/* Workflowdiagram van een run. De stand staat in tekst en teken bij elk blok, niet alleen in de kleur;
+   randen en tekens halen 3:1 tegen de achtergrond, tekst 4.5:1. */
+
+.nmc-diagram-kader {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.nmc-diagram {
+  position: relative;
+  height: 22rem;
+  overflow: hidden;
+  border: 1px solid #767676;
+  border-radius: 4px;
+  background: #fff;
+  color: #1a1a1a;
+  cursor: grab;
+  user-select: none;
+  /* One finger scrolls the page; src/diagram.ts handles two. */
+  touch-action: pan-x pan-y;
+}
+
+.nmc-diagram:focus-visible {
+  outline: var(--semantics-focus-ring-outline, 3px solid #1a1a1a);
+  outline-offset: 2px;
+}
+
+.nmc-diagram-knoppen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.nmc-diagram-knoppen p,
+.nmc-diagram-uitleg {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.nmc-uitleg-vingers {
+  display: none;
+}
+
+@media (any-pointer: coarse) {
+  .nmc-uitleg-vingers {
+    display: inline;
+  }
+}
+
+@media (pointer: coarse) and (not (any-pointer: fine)) {
+  .nmc-uitleg-muis {
+    display: none;
+  }
+}
+
+.nmc-diagram-vlak {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  transition: transform 700ms ease-in-out;
+}
+
+.nmc-zonder-overgang {
+  transition: none;
+}
+
+.nmc-baan {
+  position: absolute;
+  box-sizing: border-box;
+  background: #f5f7f9;
+  border: 1px solid #fff;
+}
+
+.nmc-baan-naam {
+  position: absolute;
+  top: 0.375rem;
+  left: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: #154273;
+}
+
+[data-richting='omlaag'] .nmc-baan-naam {
+  right: 0.5rem;
+  text-align: center;
+}
+
+.nmc-lijnen {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.nmc-lijn {
+  fill: none;
+  stroke: #767676;
+  stroke-width: 2;
+}
+
+.nmc-lijn-wacht,
+.nmc-lijn-overgeslagen {
+  stroke-dasharray: 4 4;
+}
+
+.nmc-lijn-geslaagd {
+  stroke: #2a6e0a;
+}
+
+.nmc-lijn-mislukt {
+  stroke: #d52b1e;
+}
+
+.nmc-lijn-bezig {
+  stroke: #01689b;
+  stroke-width: 3;
+  stroke-dasharray: 8 6;
+  animation: nmc-stroom 800ms linear infinite;
+}
+
+.nmc-pijl {
+  fill: #595959;
+}
+
+@keyframes nmc-stroom {
+  to {
+    stroke-dashoffset: -14;
+  }
+}
+
+.nmc-blokken {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nmc-blok {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.125rem;
+  padding: 0.375rem 0.5rem;
+  border: 2px solid #767676;
+  border-radius: 6px;
+  background: #fff;
+  color: #1a1a1a;
+  font: inherit;
+  font-size: 0.875rem;
+  line-height: 1.2;
+  text-align: left;
+  overflow: hidden;
+}
+
+button.nmc-blok {
+  cursor: pointer;
+}
+
+.nmc-diagram[data-sleept],
+.nmc-diagram[data-sleept] button.nmc-blok {
+  cursor: grabbing;
+}
+
+button.nmc-blok:hover .nmc-blok-titel {
+  text-decoration: underline;
+}
+
+.nmc-blok:focus-visible {
+  outline: var(--semantics-focus-ring-outline, 3px solid #1a1a1a);
+  outline-offset: 2px;
+}
+
+.nmc-blok-baan {
+  font-size: 0.75rem;
+  color: #595959;
+}
+
+.nmc-blok-titel {
+  font-weight: 700;
+}
+
+.nmc-blok[data-soort='status'] .nmc-blok-titel {
+  font-family: monospace;
+}
+
+.nmc-blok-stand > span {
+  font-weight: 700;
+}
+
+.nmc-blok[data-stand='geslaagd'] {
+  border-color: #2a6e0a;
+  background: #eaf4e3;
+}
+
+.nmc-blok[data-stand='geslaagd'] .nmc-blok-stand > span {
+  color: #2a6e0a;
+}
+
+.nmc-blok[data-stand='mislukt'] {
+  border-color: #d52b1e;
+  background: #fbe9e8;
+}
+
+.nmc-blok[data-stand='mislukt'] .nmc-blok-stand > span {
+  color: #d52b1e;
+}
+
+.nmc-blok[data-stand='overgeslagen'] {
+  border-style: dashed;
+  background: #f2f2f2;
+}
+
+.nmc-blok[data-stand='bezig'] {
+  border-color: #01689b;
+  background: #e5f0f7;
+}
+
+.nmc-blok[data-stand='bezig'] .nmc-blok-stand > span {
+  color: #01689b;
+}
+
+/* Het blok dat nu aan de beurt is en waar de run eindigde: een dikke rand, naast de tekst. */
+.nmc-blok[aria-current],
+.nmc-blok[data-eindpunt] {
+  border-width: 4px;
+  padding: 0.25rem 0.375rem;
+}
+
+.nmc-blok[aria-current][data-stand='bezig'] {
+  animation: nmc-puls 1.6s ease-in-out infinite;
+}
+
+@keyframes nmc-puls {
+  50% {
+    box-shadow: 0 0 0 6px rgb(1 104 155 / 25%);
+  }
+}
+
+@media (max-width: 640px) {
+  .nmc-diagram {
+    height: 28rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nmc-diagram-vlak,
+  .nmc-lijn-bezig,
+  .nmc-blok[aria-current][data-stand='bezig'] {
+    transition: none;
+    animation: none;
+  }
+}
