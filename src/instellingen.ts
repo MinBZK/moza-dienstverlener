@@ -6,7 +6,38 @@ import {
   waarde,
   zetWaarde,
   type Instellingen,
+  type Presentatieadressen,
+  type Sjablonen,
+  type Ldvadressen,
+  bekendeSjablonen,
 } from './gedeeld.ts';
+
+// LDV-bron en de naam van zijn veld (ldvNmc enz.).
+const ldvVelden: [keyof Ldvadressen, string][] = [
+  ['nmc', 'ldvNmc'],
+  ['bldMagazijn', 'ldvBldMagazijn'],
+  ['rvoMagazijn', 'ldvRvoMagazijn'],
+  ['bus', 'ldvBus'],
+];
+
+// Keuzes in de lijsten met sjablonen.
+for (const menu of document.querySelectorAll<HTMLElement>('[data-sjablonen]')) {
+  for (const naam of bekendeSjablonen) {
+    const item = document.createElement('nldd-menu-item');
+    item.setAttribute('text', naam);
+    item.setAttribute('value', naam);
+    menu.append(item);
+  }
+}
+
+// Presentatie-adres en de naam van zijn veld (presentatieBldMagazijn enz.).
+const presentatieVelden: [keyof Presentatieadressen, string][] = [
+  ['bldMagazijn', 'presentatieBldMagazijn'],
+  ['rvoMagazijn', 'presentatieRvoMagazijn'],
+  ['bus', 'presentatieBus'],
+  ['nmc', 'presentatieNmc'],
+  ['directory', 'presentatieDirectory'],
+];
 
 type DienstNaam = 'magazijn' | 'nmc';
 type RadioVeld = HTMLElement & { checked?: boolean; value?: string };
@@ -80,9 +111,25 @@ function toon(i: Instellingen): void {
     kiesBron(dienst, i[dienst].directAdres);
     toonVelden(dienst);
   }
+  for (const [sleutel, naam] of presentatieVelden) zetWaarde(formulier, naam, i.presentatie?.[sleutel] ?? '');
+  for (const plek of formulier.querySelectorAll<HTMLElement>('[data-start]')) {
+    plek.textContent = i.presentatieStart?.[plek.dataset.start as keyof Presentatieadressen] ?? '';
+  }
+  for (const [sleutel, naam] of ldvVelden) zetWaarde(formulier, naam, i.ldv?.[sleutel] ?? '');
+  for (const plek of formulier.querySelectorAll<HTMLElement>('[data-ldv-afgeleid]')) {
+    const afgeleid = i.ldvAfgeleid?.[plek.dataset.ldvAfgeleid as keyof Ldvadressen];
+    plek.textContent = afgeleid || 'nog geen adres, want bij NMC ontbreekt een instelling.';
+  }
+  zetWaarde(formulier, 'sjabloonHerinnering', i.sjablonen?.herinnering ?? '');
+  zetWaarde(formulier, 'sjabloonMagazijn', i.sjablonen?.magazijn ?? '');
+  zetWaarde(formulier, 'demoVoornaam', i.demoVoornaam ?? '');
+  for (const plek of formulier.querySelectorAll<HTMLElement>('[data-sjabloon-start]')) {
+    plek.textContent = i.sjablonenStart?.[plek.dataset.sjabloonStart as keyof Sjablonen] ?? '';
+  }
   zetWaarde(formulier, 'outwayAdres', i.outwayAdres);
   zetWaarde(formulier, 'afzender', i.afzender);
   zetWaarde(formulier, 'terugmeldadres', i.terugmeldadres);
+  zetWaarde(formulier, 'demoEmailAan', i.demoEmailAan === false ? 'uit' : 'aan');
   zetWaarde(formulier, 'demoEmail', '');
   element<HTMLElement>('#demo-email-status').textContent = i.demoEmailIngesteld
     ? 'Ingesteld. Laat het veld leeg om het adres te houden.'
@@ -109,6 +156,11 @@ bijVersturen(formulier, async () => {
       afzender: waarde(formulier, 'afzender'),
       terugmeldadres: waarde(formulier, 'terugmeldadres'),
       demoEmail: waarde(formulier, 'demoEmail'),
+      demoEmailAan: waarde(formulier, 'demoEmailAan') !== 'uit',
+      sjablonen: { herinnering: waarde(formulier, 'sjabloonHerinnering'), magazijn: waarde(formulier, 'sjabloonMagazijn') },
+      demoVoornaam: waarde(formulier, 'demoVoornaam'),
+      ldv: Object.fromEntries(ldvVelden.map(([sleutel, naam]) => [sleutel, waarde(formulier, naam)])),
+      presentatie: Object.fromEntries(presentatieVelden.map(([sleutel, naam]) => [sleutel, waarde(formulier, naam)])),
     }),
   });
   toon((await antwoord.json()) as Instellingen);
