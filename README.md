@@ -265,16 +265,14 @@ WACHTWOORD=lokaal TERUGMELDADRES=http://localhost:3000 \
 
 ### Handmatige stappen op ZAD
 
-Zet de testsectie in een eigen component en een eigen deployment, los van de demo. Omgevingsvariabelen gelden in ZAD voor de hele component, dus met de component van de demo zouden ze ook de demo raken. `deploy.yml` rolt alleen `main` uit; een branch bouw en publiceer je zelf.
+Zet de testsectie in een eigen component en een eigen deployment, los van de demo. Omgevingsvariabelen gelden in ZAD voor de hele component, dus met de component van de demo zouden ze ook de demo raken. `deploy.yml` rolt alleen `main` uit naar de demo.
 
-1. Bouw en publiceer het image met een eigen tag, nooit `latest` of `main-…`:
+De workflow `nmc-test.yml` bouwt het image (tag `nmc-test-<commit>`, nooit `latest` of `main-…`) en rolt het uit naar component en deployment `nmc-test` in ZAD-project `funda-xeq`. Hij draait bij een pull request met het label `nmc-test`, bij het toevoegen van het label en bij elke push daarna, en met de hand via **Run workflow** op een branch. Er is één deployment: de laatst uitgerolde branch staat erop, want het webhookadres bij de NMC hoort vast te blijven. De uitrol slaagt pas als de app op `/api/nmc-test/configuratie` met 401 antwoordt, dus met de inlog aan. Hij gebruikt het secret `ZAD_API_KEY` van `deploy.yml`.
 
-   ```bash
-   docker build -t ghcr.io/minbzk/moza-dienstverlener:nmc-test-$(git rev-parse --short HEAD) .
-   docker push ghcr.io/minbzk/moza-dienstverlener:nmc-test-$(git rev-parse --short HEAD)
-   ```
+Eenmalig, vóór de eerste uitrol:
 
-2. Maak in ZAD een component (bijvoorbeeld `nmc-test`, poort 8080) en een deployment (bijvoorbeeld `nmc-test`) met dat image. Gebruik niet de namen uit `ZAD_DEPLOYMENT` en `ZAD_COMPONENT`.
+1. Maak het label `nmc-test` aan in de repository.
+2. Maak in ZAD-project `funda-xeq` de component `nmc-test` (poort 8080) en de deployment `nmc-test`. Dit zijn niet de namen uit `ZAD_DEPLOYMENT` en `ZAD_COMPONENT` van de demo; de workflow stopt als ze dat wel zijn.
 3. Publiceer de component op het web en gebruik `/health` als health-endpoint.
 4. Zet de variabelen hierboven op de component. Zet een waarde met `$` (een grant-hash) tussen enkele aanhalingstekens. Voeg certificaten en sleutels toe als bijlage en verwijs er met het pad naar.
 5. Laat beheer van de NMC per omgeving de webhook-URL van de dienstverlener zetten op `TERUGMELDADRES` + `/events` (kolom `webhook_url` van de tabel `dienstverlener`).
