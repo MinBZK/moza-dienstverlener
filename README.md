@@ -269,18 +269,17 @@ WACHTWOORD=lokaal TERUGMELDADRES=http://localhost:3000 \
 
 ### Handmatige stappen op ZAD
 
-Zet de testsectie in een eigen component en een eigen deployment, los van de demo. Omgevingsvariabelen gelden in ZAD voor de hele component, dus met de component van de demo zouden ze ook de demo raken. `deploy.yml` rolt alleen `main` uit naar de demo.
+De testsectie draait in een eigen deployment, los van de demo. `deploy.yml` rolt alleen `main` uit naar de demo.
 
-De workflow `nmc-test.yml` bouwt het image (tag `nmc-test-<commit>`, nooit `latest` of `main-…`) en rolt het uit naar component en deployment `nmc-test` in ZAD-project `funda-xeq`. Hij draait bij een pull request met het label `nmc-test`, bij het toevoegen van het label en bij elke push daarna, en met de hand via **Run workflow** op een branch. Er is één deployment: de laatst uitgerolde branch staat erop, want het webhookadres bij de NMC hoort vast te blijven. De uitrol slaagt pas als de app op `/api/nmc-test/configuratie` met 401 antwoordt, dus met de inlog aan. Hij gebruikt het secret `ZAD_API_KEY` van `deploy.yml`.
+De workflow `nmc-test.yml` bouwt het image (tag `nmc-test-<commit>`, nooit `latest` of `main-…`) en rolt het uit naar deployment `nmc-test` in ZAD-project `funda-xeq`, met de component `frontend` van de demo. Zo werken ook de PR-previews van de NMC: ZAD draait in een deployment alleen componenten die al in het project staan. De eerste uitrol maakt de deployment aan. Hij draait bij een pull request met het label `nmc-test`, bij het toevoegen van het label en bij elke push daarna, en met de hand via **Run workflow** op een branch. Er is één deployment: de laatst uitgerolde branch staat erop, want het webhookadres bij de NMC hoort vast te blijven. De uitrol slaagt pas als de app op `/api/nmc-test/configuratie` met 401 antwoordt, dus met de inlog aan. Hij gebruikt het secret `ZAD_API_KEY` van `deploy.yml`.
 
-Eenmalig, vóór de eerste uitrol:
+Eenmalig:
 
-1. Maak het label `nmc-test` aan in de repository.
-2. Maak in ZAD-project `funda-xeq` de component `nmc-test` (poort 8080) en de deployment `nmc-test`. Dit zijn niet de namen uit `ZAD_DEPLOYMENT` en `ZAD_COMPONENT` van de demo; de workflow stopt als ze dat wel zijn.
-3. Publiceer de component op het web en gebruik `/health` als health-endpoint.
-4. Zet de variabelen hierboven op de component. Zet een waarde met `$` (een grant-hash) tussen enkele aanhalingstekens. Voeg certificaten en sleutels toe als bijlage en verwijs er met het pad naar.
-5. Laat beheer van de NMC per omgeving de webhook-URL van de dienstverlener zetten op `TERUGMELDADRES` + `/events` (kolom `webhook_url` van de tabel `dienstverlener`).
-6. Een nieuwe preview van de NMC komt met `NMC_TEST_URL_PATROON` vanzelf in de lijst; herstarten is niet nodig. Alleen voor `inway` en `outway` zet je eerst zijn eigen grant-hash en herstart je de component.
+1. Maak het label `nmc-test` aan in de repository en zet het op de pull request. De eerste uitrol maakt de deployment aan en faalt op de health-check: zonder `NMC_TEST_URL_PATROON` staat de testsectie uit en antwoordt de app 404.
+2. Zet in ZAD de variabelen hierboven op de deployment `nmc-test`, in elk geval `WACHTWOORD`, `TERUGMELDADRES` (het adres van die deployment) en `NMC_TEST_URL_PATROON`. Zet ze niet op de component `frontend`: daar zouden ze ook de demo raken. Zet een waarde met `$` (een grant-hash) tussen enkele aanhalingstekens. Voeg certificaten en sleutels toe als bijlage en verwijs er met het pad naar.
+3. Draai de workflow opnieuw.
+4. Laat beheer van de NMC per omgeving de webhook-URL van de dienstverlener zetten op `TERUGMELDADRES` + `/events` (kolom `webhook_url` van de tabel `dienstverlener`).
+5. Een nieuwe preview van de NMC komt met `NMC_TEST_URL_PATROON` vanzelf in de lijst; herstarten is niet nodig. Alleen voor `inway` en `outway` zet je eerst zijn eigen grant-hash en herstart je de deployment.
 
 ### Handmatige stappen in FSC
 

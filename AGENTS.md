@@ -33,8 +33,9 @@ NotifyNL, Profielservice, OpenFSC.
    de app zich precies als op `main`; `nmc-server.test.ts` bewaakt dat. Bestaande pagina's krijgen
    geen stijl of script van de testsectie.
 2. **`.github/workflows/deploy.yml` niet aanraken.** Die rolt de demo uit vanaf `main`. Een
-   deployment van een branch krijgt een eigen ZAD-component, een eigen deploymentnaam en een eigen
-   image-tag, nooit `latest`.
+   deployment van een branch krijgt een eigen deploymentnaam en een eigen image-tag, nooit
+   `latest`. Hij deelt de component `frontend` met de demo, dus omgevingsvariabelen van de
+   testsectie gaan op de deployment, nooit op de component.
 3. **Geen vrije doeladressen.** De server roept alleen adressen aan uit de configuratie of uit
    `NMC_TEST_URL_PATROON` met `latest` of `pr-<nummer>`, en alleen paden uit `nmc/aanroepen.ts`.
    Een veld uit de browser wordt nooit een host, pad of header.

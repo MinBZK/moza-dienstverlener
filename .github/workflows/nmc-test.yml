@@ -7,12 +7,15 @@
 # Uitrollen gebeurt bij een PR met het label `nmc-test` (bij het toevoegen en bij elke push), of
 # met de hand via "Run workflow" op een branch.
 #
-# Los van de demo: eigen component en deployment (nmc-test), eigen image-tag (nmc-test-<sha>, nooit
-# latest of main-…). Omgevingsvariabelen gelden in ZAD per component; die van de demo
-# (ZAD_COMPONENT) blijft onaangeroerd. deploy.yml rolt de demo uit vanaf main en blijft zoals hij is.
+# Los van de demo: eigen deployment (nmc-test) en eigen image-tag (nmc-test-<sha>, nooit latest of
+# main-…). De component is die van de demo (frontend), zoals een PR-preview van de NMC nmcapi
+# gebruikt: ZAD draait in een deployment alleen componenten die al in het project staan. De
+# omgevingsvariabelen van de testsectie horen op de deployment nmc-test, niet op de component,
+# anders raken ze de demo. deploy.yml rolt de demo uit vanaf main en blijft zoals hij is.
 #
-# Vooraf in ZAD (zie README, "Handmatige stappen op ZAD"): component nmc-test met poort 8080,
-# gepubliceerd op het web, met de omgevingsvariabelen van de testsectie, waaronder WACHTWOORD.
+# De eerste uitrol maakt de deployment aan en faalt op de health-check: zonder NMC_TEST_URL_PATROON
+# staat de testsectie uit en antwoordt de app 404. Zet daarna de variabelen op de deployment (zie
+# README, "Handmatige stappen op ZAD").
 #
 # Secret ZAD_API_KEY: dezelfde als voor deploy.yml, een token van een service account met de rol
 # Developer CI in het project.
@@ -35,7 +38,7 @@ env:
   IMAGE_NAME: minbzk/moza-dienstverlener
   ZAD_PROJECT_ID: funda-xeq
   ZAD_DEPLOYMENT: nmc-test
-  ZAD_COMPONENT: nmc-test
+  ZAD_COMPONENT: frontend
 
 jobs:
   build:
@@ -53,10 +56,11 @@ jobs:
     outputs:
       digest: ${{ steps.build.outputs.digest }}
     steps:
-      - name: Niet de deployment of component van de demo
-        if: vars.ZAD_DEPLOYMENT == env.ZAD_DEPLOYMENT || vars.ZAD_COMPONENT == env.ZAD_COMPONENT
+      # De component delen we bewust met de demo; de deployment nooit.
+      - name: Niet de deployment van de demo
+        if: (vars.ZAD_DEPLOYMENT || 'dev') == env.ZAD_DEPLOYMENT
         run: |
-          echo "::error::De demo gebruikt ${{ vars.ZAD_DEPLOYMENT }}/${{ vars.ZAD_COMPONENT }}; deze uitrol naar ${ZAD_DEPLOYMENT}/${ZAD_COMPONENT} zou de demo raken."
+          echo "::error::De demo draait op deployment ${ZAD_DEPLOYMENT}; deze uitrol zou de demo vervangen."
           exit 1
       - uses: actions/checkout@v7
       - uses: docker/login-action@v4
