@@ -10,6 +10,8 @@ const fscToken = maakJwt({ exp: Math.floor(Date.now() / 1000) + 600 }, maakSleut
 const notificatie = '{"emailAdres":"donald@testbv.nl","berichtType":"Demo template","berichtgegevens":{"voornaam":"Donald"}}';
 const aangenomen = { status: 202, headers: { 'content-type': 'application/json', 'api-version': '0.3.0', 'x-intern': 'nee' }, body: '{"notificatieId":"n-1"}' };
 const terugmeldadres = 'https://mock.example.nl';
+const contactherstel = '3fa85f64-5717-4562-b3fc-2c963f66afa6';
+const startbody = '{"identificatieType":"KVK","identificatieNummer":"68750110","emailAdres":"donald@testbv.nl","notificatieId":"0f9e8d7c-6b5a-4c3d-8e1f-2a3b4c5d6e7f","berichtsoort":"kennisgeving","notificatieStatus":"niet-bezorgbaar"}';
 
 type Stub = Awaited<ReturnType<typeof startStub>>;
 let nmc: Stub, manager: Stub, inway: Stub, outway: Stub, dicht: Stub;
@@ -18,6 +20,13 @@ let mock: Awaited<ReturnType<typeof startMock>>;
 before(async () => {
   nmc = await startStub((v) => {
     if (v.url.endsWith('/jwks.json')) return { status: 200, headers: { 'content-type': 'application/json', 'cache-control': 'private, max-age=3600' }, body: JSON.stringify({ keys: [sleutel.jwk] }) };
+    if (v.url.endsWith('/chs-callback')) return { status: v.headers.authorization === 'Bearer chs-geheim' ? 501 : 401, body: '{"status":501}' };
+    if (v.url.startsWith('/api/nmc/v1/contactherstellen/')) return { status: 501, body: '{"title":"Niet geïmplementeerd","status":501}' };
+    if (v.url === '/api/nmc/v1/contactherstellen') {
+      return JSON.parse(v.body).identificatieNummer === '999996915'
+        ? { status: 400, body: '{"status":400}' }
+        : { status: 202, body: `{"contactherstelId":"${contactherstel}","alLopend":false}` };
+    }
     if (v.url.endsWith('/notifynl-callback')) return { status: v.headers.authorization === 'Bearer callback-geheim' ? 204 : 401 };
     if (v.url.includes('cursor=onzin')) return { status: 400, body: '{"title":"Ongeldig","status":400}' };
     if (v.url.includes('/events')) return { status: 200, body: '{"events":[],"cursor":"c1"}' };
@@ -38,6 +47,7 @@ before(async () => {
       { id: 'dicht', naam: 'Dicht', nmcUrl: dicht.url },
     ]),
     NMC_TEST_CALLBACK_TOKEN_STABLE: 'callback-geheim',
+    NMC_TEST_CHS_CALLBACK_TOKEN_STABLE: 'chs-geheim',
     NMC_TEST_GRANT_HASH_STABLE: '$1$3$grant-geheim',
     NMC_TEST_OUTWAY_GRANT_HASH_STABLE: '$1$3$outway-geheim',
     NMC_TEST_GRANT_HASH_PR_135: '$1$3$grant-geheim',
@@ -70,7 +80,7 @@ test('de configuratie voor het scherm bevat omgevingen, tabs en aanroepen, en ge
   const tekst = await (await fetch(`${mock.url}/api/nmc-test/configuratie`, { headers: inlog })).text();
   const c = JSON.parse(tekst);
   assert.deepEqual(c.omgevingen[0], { id: 'stable', naam: 'Stable', nmcUrl: nmc.url, verbinding: 'direct' });
-  assert.equal(c.tabs.length, 6);
+  assert.equal(c.tabs.length, 7);
   assert.doesNotMatch(tekst, /geheim/);
 });
 
@@ -174,6 +184,76 @@ test('een omgeving met direct-met-token haalt zelf een token', async () => {
   await roepAan({ omgeving: 'pr-135', aanroep: 'jwks' });
   assert.equal(nmc.ontvangen.at(-1)!.headers['fsc-authorization'], `Bearer ${fscToken}`);
   assert.equal(manager.ontvangen.length, eerder + 1);
+});
+
+test('de configuratie noemt per omgeving het CHS-token dat ontbreekt, en de aanroep gaat dan niet weg', async () => {
+  const c = await (await fetch(`${mock.url}/api/nmc-test/configuratie`, { headers: inlog })).json();
+  const ontbreekt = Object.fromEntries(c.omgevingen.map((o: { id: string; ontbreekt?: unknown }) => [o.id, o.ontbreekt]));
+  assert.deepEqual(ontbreekt, { stable: undefined, 'pr-135': { 'chs-callback': 'NMC_TEST_CHS_CALLBACK_TOKEN_PR_135' }, dicht: { 'chs-callback': 'NMC_TEST_CHS_CALLBACK_TOKEN_DICHT' } });
+  const eerder = nmc.ontvangen.length;
+  const { status, uitkomst } = await roepAan({ omgeving: 'pr-135', aanroep: 'chs-callback', body: '{}' });
+  assert.equal(status, 409);
+  assert.match(uitkomst.fout, /NMC_TEST_CHS_CALLBACK_TOKEN_PR_135/);
+  assert.equal(nmc.ontvangen.length, eerder);
+});
+
+test('de CHS-terugmelding gaat rechtstreeks met het CHS-token, dat op de server blijft; 501 telt als verwacht', async () => {
+  const zonder = await roepAan({ omgeving: 'stable', aanroep: 'chs-callback-zonder-token', body: '{}' });
+  assert.equal(zonder.uitkomst.antwoord.status, 401);
+  assert.equal(zonder.uitkomst.zoalsVerwacht, true);
+  assert.equal(nmc.ontvangen.at(-1)!.headers.authorization, undefined);
+  // pr-135 gaat met een FSC-token naar de NMC; de terugmelding niet.
+  const met = await roepAan({ omgeving: 'stable', aanroep: 'chs-callback', body: `{"contactherstelId":"${contactherstel}","status":"afgeleverd"}` });
+  assert.equal(nmc.ontvangen.at(-1)!.url, '/api/nmc/v1/chs-callback');
+  assert.equal(nmc.ontvangen.at(-1)!.headers.authorization, 'Bearer chs-geheim');
+  assert.equal(nmc.ontvangen.at(-1)!.headers['fsc-authorization'], undefined);
+  assert.equal(met.uitkomst.antwoord.status, 501);
+  assert.equal(met.uitkomst.zoalsVerwacht, true);
+  assert.equal(met.uitkomst.nogNietVerwerkt, true);
+  assert.equal(met.uitkomst.verzoek.headers.Authorization, 'Bearer (afgeschermd)');
+  assert.doesNotMatch(met.tekst, /chs-geheim/);
+});
+
+test('contactherstel starten gaat via de verbinding van de omgeving en geeft het contactherstel-id terug', async () => {
+  const { uitkomst } = await roepAan({ omgeving: 'pr-135', aanroep: 'contactherstel-starten', body: startbody });
+  const ontvangen = nmc.ontvangen.at(-1)!;
+  assert.equal(ontvangen.methode, 'POST');
+  assert.equal(ontvangen.url, '/api/nmc/v1/contactherstellen');
+  assert.equal(ontvangen.headers['fsc-authorization'], `Bearer ${fscToken}`);
+  assert.equal(ontvangen.body, startbody);
+  assert.equal(uitkomst.antwoord.status, 202);
+  assert.equal(JSON.parse(uitkomst.antwoord.body).contactherstelId, contactherstel);
+  assert.equal(uitkomst.zoalsVerwacht, true);
+  assert.equal(uitkomst.nogNietVerwerkt, undefined);
+  const zonderProfiel = await roepAan({ omgeving: 'stable', aanroep: 'contactherstel-zonder-profiel', body: startbody.replace('68750110', '999996915') });
+  assert.equal(zonderProfiel.uitkomst.antwoord.status, 400);
+  assert.equal(zonderProfiel.uitkomst.zoalsVerwacht, true);
+});
+
+test('opvragen en bijwerken zetten het contactherstel-id in het pad; zonder UUID gaat er niets weg', async () => {
+  const opvragen = await roepAan({ omgeving: 'stable', aanroep: 'contactherstel-opvragen', padwaarden: { contactherstelId: contactherstel } });
+  assert.equal(nmc.ontvangen.at(-1)!.methode, 'GET');
+  assert.equal(nmc.ontvangen.at(-1)!.url, `/api/nmc/v1/contactherstellen/${contactherstel}`);
+  assert.equal(opvragen.uitkomst.antwoord.status, 501);
+  assert.equal(opvragen.uitkomst.zoalsVerwacht, true);
+  assert.equal(opvragen.uitkomst.nogNietVerwerkt, true);
+  const afronden = await roepAan({ omgeving: 'stable', aanroep: 'contactherstel-afronden', body: '{"status":"afgerond"}', padwaarden: { contactherstelId: contactherstel } });
+  assert.equal(nmc.ontvangen.at(-1)!.methode, 'PATCH');
+  assert.equal(nmc.ontvangen.at(-1)!.body, '{"status":"afgerond"}');
+  assert.equal(afronden.uitkomst.zoalsVerwacht, true);
+  const eerder = nmc.ontvangen.length;
+  for (const padwaarden of [{}, { contactherstelId: '' }, { contactherstelId: '../events' }]) {
+    assert.equal((await roepAan({ omgeving: 'stable', aanroep: 'contactherstel-intrekken', body: '{}', padwaarden })).status, 400);
+  }
+  assert.equal(nmc.ontvangen.length, eerder);
+});
+
+test('het log toont contactherstel zonder CHS-token, identificatienummer en e-mailadres', () => {
+  const regels = mock.log().split('\n').filter((r) => r.startsWith('{')).map((r) => JSON.parse(r));
+  assert.ok(regels.some((r) => r.aanroep === 'contactherstel-starten' && r.antwoord?.contactherstelId === contactherstel));
+  assert.ok(regels.some((r) => r.aanroep === 'contactherstel-starten' && r.verzoek?.identificatieNummer === '•••' && r.verzoek?.emailAdres === '•••'));
+  assert.ok(regels.some((r) => r.aanroep === 'chs-callback' && r.status === 501));
+  assert.doesNotMatch(mock.log(), /chs-geheim|donald|68750110|999996915/);
 });
 
 test('een ondertekende levering komt in de lijst, nieuwste eerst; een andere niet', async () => {
@@ -284,7 +364,7 @@ test('een manager die niet antwoordt houdt een levering van een andere omgeving 
 test('elke tab heeft een eigen adres', async () => {
   const dev = await startMock({ WACHTWOORD: 'wachtwoord-x' }, ['--dev']);
   try {
-    for (const tab of ['notificaties', 'wijzigingen', 'webhook', 'notifynl-callback', 'fsc']) {
+    for (const tab of ['notificaties', 'wijzigingen', 'webhook', 'notifynl-callback', 'fsc', 'contactherstel']) {
       const a = await fetch(`${dev.url}/nmc/${tab}`, { headers: inlog });
       assert.equal(a.status, 200, tab);
       assert.match(await a.text(), /src\/nmc\.ts/);

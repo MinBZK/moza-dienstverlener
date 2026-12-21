@@ -172,6 +172,113 @@ test('wat getypt is, en een verstuurde receipt, komen niet in de opslag van de b
   assert.match((s.form('callback-herhaling').querySelector('[name="body"]') as unknown as { value: string }).value, new RegExp(geheim));
 });
 
+// --- Contactherstel ----------------------------------------------------------------
+
+const veld = (form: Element, naam: string) => (form.querySelector(`[name="${naam}"]`) as unknown as { value: string }).value;
+const contactherstelId = '3fa85f64-5717-4562-b3fc-2c963f66afa6';
+
+test('de tab Contactherstel opent direct op zijn eigen adres, met een formulier per aanroep', async () => {
+  s = await laadScherm('/nmc/contactherstel');
+  assert.equal(s.$('#kop').textContent, 'NMC testen: Contactherstel');
+  assert.equal(zichtbaar(s.paneel('contactherstel')), true);
+  assert.deepEqual(s.$$('nldd-form', s.paneel('contactherstel')).map((f) => f.getAttribute('name')),
+    aanroepen.filter((a) => a.tab === 'contactherstel').map((a) => a.id));
+  assert.equal(zichtbaar(s.$('#hulp')), false);
+});
+
+test('de notificatieId van een eerdere aanroep en de contactherstelId uit het startantwoord lopen door', async () => {
+  s = await laadScherm('/nmc/notificaties', {
+    aanroep: (v) => ({
+      decentraal: { antwoord: { status: 202, headers: {}, body: '{"notificatieId":"n-7"}' } },
+      'contactherstel-starten': { antwoord: { status: 202, headers: {}, body: `{"contactherstelId":"${contactherstelId}","alLopend":false}` } },
+    } as Record<string, object>)[v.aanroep] ?? {},
+  });
+  await s.verstuur(s.form('decentraal'));
+  s.klik(s.link('contactherstel'));
+  assert.equal(JSON.parse(veld(s.form('contactherstel-starten'), 'body')).notificatieId, 'n-7');
+  await s.verstuur(s.form('contactherstel-starten'));
+  for (const id of ['contactherstel-opvragen', 'contactherstel-afronden', 'contactherstel-intrekken', 'chs-callback']) {
+    assert.equal(veld(s.form(id), 'contactherstelId'), contactherstelId, id);
+  }
+  assert.equal(JSON.parse(veld(s.form('chs-callback'), 'body')).contactherstelId, contactherstelId);
+  assert.match(s.window.localStorage.getItem('nmc-test:stable') ?? '', new RegExp(contactherstelId));
+  await s.verstuur(s.form('contactherstel-opvragen'));
+  assert.deepEqual(s.verzoeken.at(-1)!.body, { omgeving: 'stable', aanroep: 'contactherstel-opvragen', query: {}, padwaarden: { contactherstelId } });
+});
+
+test('een klik op de tab Contactherstel wisselt zonder te laden, en een gewijzigde body gaat zo weg', async () => {
+  s = await laadScherm('/nmc/notificaties');
+  const e = s.klik(s.link('contactherstel'));
+  assert.equal(e.defaultPrevented, true);
+  assert.equal(s.window.location.pathname, '/nmc/contactherstel');
+  assert.equal(s.$('#kop').textContent, 'NMC testen: Contactherstel');
+  assert.equal(zichtbaar(s.paneel('contactherstel')), true);
+  assert.equal(configuratieOpgehaald(s), 1, 'de pagina is niet opnieuw opgebouwd');
+  const eigen = '{"identificatieType":"RSIN","identificatieNummer":"1","emailAdres":"a@b.nl"}';
+  s.typ(s.form('contactherstel-starten'), 'body', eigen);
+  await s.verstuur(s.form('contactherstel-starten'));
+  assert.equal((s.verzoeken.at(-1)!.body as { body: string }).body, eigen);
+});
+
+test('een getypt contactherstel-id gaat mee in het pad', async () => {
+  s = await laadScherm('/nmc/contactherstel');
+  const form = s.form('contactherstel-afronden');
+  s.typ(form, 'contactherstelId', ` ${contactherstelId} `);
+  await s.verstuur(form);
+  const body = s.verzoeken.at(-1)!.body as { padwaarden: unknown; body: string };
+  assert.deepEqual(body.padwaarden, { contactherstelId });
+  assert.equal(JSON.parse(body.body).status, 'afgerond');
+});
+
+test('een 501 op een aanroep die de NMC nog niet verwerkt, staat als verwacht op de pagina met die reden', async () => {
+  s = await laadScherm('/nmc/contactherstel', {
+    aanroep: () => ({ antwoord: { status: 501, headers: {}, body: '' }, zoalsVerwacht: true, nogNietVerwerkt: true }),
+  });
+  await s.verstuur(s.form('contactherstel-opvragen'));
+  const banner = s.form('contactherstel-opvragen').parentElement!.querySelector('nldd-banner')!;
+  assert.equal(banner.getAttribute('text'), 'Status 501, zoals verwacht');
+  assert.equal(banner.getAttribute('variant'), 'success');
+  assert.match(banner.getAttribute('supporting-text')!, /De NMC verwerkt deze aanroep nog niet\./);
+});
+
+test('de kaart noemt 501 als verwachte status alleen bij een aanroep die de NMC nog niet verwerkt', async () => {
+  s = await laadScherm('/nmc/contactherstel');
+  const kaarttekst = (id: string) => s!.form(id).parentElement!.querySelector('nldd-rich-text')!.textContent;
+  assert.match(kaarttekst('contactherstel-afronden'), /Verwachte status: 200, of 501 zolang de NMC deze aanroep nog niet verwerkt\.$/);
+  assert.match(kaarttekst('chs-callback'), /Verwachte status: 204, of 501 zolang/);
+  assert.match(kaarttekst('contactherstel-starten'), /Verwachte status: 202\.$/);
+});
+
+test('een gewone uitkomst noemt niet dat de NMC de aanroep nog niet verwerkt', async () => {
+  s = await laadScherm('/nmc/contactherstel');
+  await s.verstuur(s.form('contactherstel-starten'));
+  const banner = s.form('contactherstel-starten').parentElement!.querySelector('nldd-banner')!;
+  assert.doesNotMatch(banner.getAttribute('supporting-text')!, /nog niet/);
+});
+
+test('zonder CHS-token toont de tab dat bij de terugmelding en gaat er niets weg; met token weer wel', async () => {
+  s = await laadScherm('/nmc/contactherstel');
+  const form = s.form('chs-callback');
+  const melding = () => form.parentElement!.querySelector('nldd-inline-dialog');
+  const knop = form.querySelector('nldd-button[type="submit"]')!;
+  assert.equal(melding(), null);
+  assert.equal(knop.hasAttribute('disabled'), false);
+
+  s.kiesOmgeving('lokaal');
+  assert.match(melding()!.getAttribute('supporting-text')!, /NMC_TEST_CHS_CALLBACK_TOKEN_LOKAAL/);
+  assert.equal(knop.hasAttribute('disabled'), true);
+  const eerder = s.verzoeken.length;
+  form.dispatchEvent(new s.window.Event('submit', { bubbles: true, cancelable: true }) as unknown as Event);
+  await rust();
+  assert.equal(s.verzoeken.length, eerder);
+  // Alleen de aanroep met het token; de terugmelding zonder token blijft te versturen.
+  assert.equal(s.form('chs-callback-zonder-token').parentElement!.querySelector('nldd-inline-dialog'), null);
+
+  s.kiesOmgeving('stable');
+  assert.equal(melding(), null);
+  assert.equal(knop.hasAttribute('disabled'), false);
+});
+
 test('de gekozen omgeving staat boven elke tab, met het adres en de verbinding', async () => {
   s = await laadScherm('/nmc/notificaties');
   assert.equal(s.$('#omgeving-adres').textContent, 'http://nmc.stable, rechtstreeks, zonder FSC-token');

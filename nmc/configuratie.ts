@@ -18,6 +18,8 @@ export type Omgeving = {
   verbinding: Verbinding;
   fsc: FscAdressen;
   callbackToken: string;
+  // Leeg als er voor deze omgeving geen token van de CHS is ingesteld.
+  chsCallbackToken: string;
   grantHash: string;
   // De grant-hash is van alle omgevingen uit het patroon samen, niet van deze alleen.
   grantGedeeld: boolean;
@@ -34,7 +36,7 @@ export type Configuratie = { omgevingen: Omgeving[]; lijst?: Lijstbron; webhookU
 type Env = Record<string, string | undefined>;
 
 // De variabele met een geheim van een omgeving, bijvoorbeeld NMC_TEST_GRANT_HASH_PR_135.
-export function geheimNaam(soort: 'CALLBACK_TOKEN' | 'GRANT_HASH' | 'OUTWAY_GRANT_HASH', id: string): string {
+export function geheimNaam(soort: 'CALLBACK_TOKEN' | 'CHS_CALLBACK_TOKEN' | 'GRANT_HASH' | 'OUTWAY_GRANT_HASH', id: string): string {
   return `NMC_TEST_${soort}_${id.toUpperCase().replaceAll('-', '_')}`;
 }
 
@@ -71,9 +73,9 @@ function tokenGegevens(o: Omgeving): [string, string][] {
   ];
 }
 
-type Gedeeld = { callbackToken: string; grantHash: string };
+type Gedeeld = { callbackToken: string; chsCallbackToken: string; grantHash: string };
 
-function leesOmgeving(bron: Record<string, unknown>, env: Env, variabele = 'NMC_TEST_OMGEVINGEN', gedeeld: Gedeeld = { callbackToken: '', grantHash: '' }): Omgeving {
+function leesOmgeving(bron: Record<string, unknown>, env: Env, variabele = 'NMC_TEST_OMGEVINGEN', gedeeld: Gedeeld = { callbackToken: '', chsCallbackToken: '', grantHash: '' }): Omgeving {
   const id = String(bron?.id ?? '');
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id)) {
     throw new Error(`${variabele}: het id "${id}" mag alleen kleine letters, cijfers en streepjes hebben.`);
@@ -97,6 +99,7 @@ function leesOmgeving(bron: Record<string, unknown>, env: Env, variabele = 'NMC_
       outwayOin: String(fsc.outwayOin ?? ''),
     },
     callbackToken: env[geheimNaam('CALLBACK_TOKEN', id)] || gedeeld.callbackToken,
+    chsCallbackToken: env[geheimNaam('CHS_CALLBACK_TOKEN', id)] || gedeeld.chsCallbackToken,
     grantHash: eigenGrantHash || gedeeld.grantHash,
     grantGedeeld: !eigenGrantHash && Boolean(gedeeld.grantHash),
     outwayGrantHash: env[geheimNaam('OUTWAY_GRANT_HASH', id)] || eigenGrantHash,
@@ -121,7 +124,11 @@ function leesLijstbron(env: Env): Lijstbron | undefined {
   } catch {
     throw new Error('NMC_TEST_FSC is geen geldige JSON.');
   }
-  const gedeeld = { callbackToken: env.NMC_TEST_CALLBACK_TOKEN ?? '', grantHash: env.NMC_TEST_GRANT_HASH ?? '' };
+  const gedeeld = {
+    callbackToken: env.NMC_TEST_CALLBACK_TOKEN ?? '',
+    chsCallbackToken: env.NMC_TEST_CHS_CALLBACK_TOKEN ?? '',
+    grantHash: env.NMC_TEST_GRANT_HASH ?? '',
+  };
   const profielUrl = leesUrl(env.NMC_TEST_PROFIEL_URL, 'het adres', 'de Profielservice', 'NMC_TEST_PROFIEL_URL');
   const maakOmgeving = (deployment: string, titel: string): Omgeving => {
     if (!/^(latest|pr-[1-9]\d*)$/.test(deployment)) throw new Error(`"${deployment}" is geen bekende naam voor een deployment.`);
@@ -179,7 +186,7 @@ export function leesConfiguratie(env: Env): Configuratie | undefined {
   if (Boolean(tls.cert) !== Boolean(tls.key)) throw new Error('NMC_TEST_FSC_CERT en NMC_TEST_FSC_KEY horen bij elkaar: zet beide of geen van beide.');
 
   const geheimen = Object.entries(env)
-    .filter(([naam, waarde]) => waarde && /^NMC_TEST_(CALLBACK_TOKEN|(OUTWAY_)?GRANT_HASH)(_|$)/.test(naam))
+    .filter(([naam, waarde]) => waarde && /^NMC_TEST_((CHS_)?CALLBACK_TOKEN|(OUTWAY_)?GRANT_HASH)(_|$)/.test(naam))
     .map(([, waarde]) => waarde!);
   return { omgevingen, lijst, webhookUrl: `${terugmeldadres}/events`, tls, geheimen };
 }

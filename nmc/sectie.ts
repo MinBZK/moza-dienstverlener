@@ -2,7 +2,7 @@
 
 import { randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { aanroepen, fscTokenBody, tabs, useCaseAanroepen, type Aanroep, type Route } from './aanroepen.ts';
+import { aanroepen, fscTokenBody, tabs, useCaseAanroepen, zoalsVerwacht, type Aanroep, type Route } from './aanroepen.ts';
 import { geheimNaam, ontbreektVoor, type Configuratie, type Omgeving, type Verbinding } from './configuratie.ts';
 import { maakTokens, tokenBody, transactieId } from './fsc.ts';
 import { bodyVoorLog, tekstVoorLog, zonderGeheimen } from './masker.ts';
@@ -41,6 +41,8 @@ export type Uitkomst = {
   duurMs: number;
   verwacht: number;
   zoalsVerwacht: boolean;
+  // De NMC antwoordde 501 op een aanroep die ze nog niet verwerkt.
+  nogNietVerwerkt?: boolean;
 };
 
 function log(regel: Record<string, unknown>): void {
@@ -92,6 +94,7 @@ function stelSamen(o: Omgeving, a: Aanroep, invoer: Invoer): { pad: string; head
       Accept: 'application/json, application/problem+json',
       ...(body === undefined ? {} : { 'Content-Type': a.contentType ?? 'application/json' }),
       ...(a.metCallbackToken ? { Authorization: `Bearer ${o.callbackToken}` } : {}),
+      ...(a.metChsToken ? { Authorization: `Bearer ${o.chsCallbackToken}` } : {}),
       ...a.headers,
       traceparent: `00-${randomBytes(16).toString('hex')}-${randomBytes(8).toString('hex')}-01`,
     },
@@ -130,10 +133,19 @@ export function maakNmcSectie(config: Configuratie, poort: number, bijStatusmeld
   const isEigen = (id: string) => config.omgevingen.some((o) => o.id === id);
   const zoek = (id: string) => keuzes().find((k) => k.omgeving.id === id);
 
+  // Wat er per aanroep met het CHS-token ontbreekt, zodat het scherm dat toont in plaats van te versturen.
+  function ontbreektOpScherm(o: Omgeving): { ontbreekt?: Record<string, string> } {
+    const mist = aanroepen.filter((a) => a.metChsToken).map((a) => [a.id, ontbreekt(o, a)]).filter(([, w]) => w);
+    return mist.length ? { ontbreekt: Object.fromEntries(mist) } : {};
+  }
+
   const voorScherm = () => ({
-    omgevingen: keuzes().map(({ omgeving: { id, naam, nmcUrl, profielUrl, verbinding }, beschikbaar }) => ({
-      id, naam, nmcUrl, verbinding, ...(profielUrl ? { profielUrl } : {}), ...(isEigen(id) ? {} : { beschikbaar }),
-    })),
+    omgevingen: keuzes().map(({ omgeving, beschikbaar }) => {
+      const { id, naam, nmcUrl, profielUrl, verbinding } = omgeving;
+      return {
+        id, naam, nmcUrl, verbinding, ...(profielUrl ? { profielUrl } : {}), ...(isEigen(id) ? {} : { beschikbaar }), ...ontbreektOpScherm(omgeving),
+      };
+    }),
     lijst: lijst?.stand(),
   });
 
@@ -171,7 +183,7 @@ export function maakNmcSectie(config: Configuratie, poort: number, bijStatusmeld
 
   async function bestemming(o: Omgeving, route: Route, timeoutMs?: number) {
     if (route === 'mock') return { basis: `http://127.0.0.1:${poort}`, headers: {}, metTls: false };
-    if (route === 'notifynl') return { basis: o.nmcUrl, headers: {}, metTls: false };
+    if (route === 'notifynl' || route === 'chs') return { basis: o.nmcUrl, headers: {}, metTls: false };
     // Zonder token of grant-hash: die horen bij het contract met de NMC.
     if (route === 'profielservice') return { basis: o.profielUrl, headers: {}, metTls: false };
     if (route === 'manager') return { basis: o.fsc.managerUrl, headers: {}, metTls: true };
@@ -180,6 +192,7 @@ export function maakNmcSectie(config: Configuratie, poort: number, bijStatusmeld
 
   function ontbreekt(o: Omgeving, a: Aanroep): string | undefined {
     if (a.metCallbackToken && !o.callbackToken) return geheimNaam('CALLBACK_TOKEN', o.id);
+    if (a.metChsToken && !o.chsCallbackToken) return geheimNaam('CHS_CALLBACK_TOKEN', o.id);
     if (a.route === 'profielservice') return o.profielUrl ? undefined : 'profielUrl';
     if (a.route === 'manager') return ontbreektVoor(o, 'direct-met-token');
     if (a.route === 'inway' || a.route === 'outway') return ontbreektVoor(o, a.route);
@@ -217,7 +230,8 @@ export function maakNmcSectie(config: Configuratie, poort: number, bijStatusmeld
       richting: 'uit', omgeving: o.id, aanroep: a.id, methode: a.methode, url: tekstVoorLog(verzoek.url), status: antwoord?.status, fout, duurMs,
       verzoek: bodyVoorLog(body ?? ''), antwoord: bodyVoorLog(antwoord?.body ?? ''),
     });
-    return { verzoek, antwoord, fout, duurMs, verwacht: a.verwacht, zoalsVerwacht: antwoord?.status === a.verwacht };
+    const nogNietVerwerkt = a.nogNietVerwerkt && antwoord?.status === 501 ? { nogNietVerwerkt: true } : {};
+    return { verzoek, antwoord, fout, duurMs, verwacht: a.verwacht, zoalsVerwacht: zoalsVerwacht(a, antwoord?.status), ...nogNietVerwerkt };
   }
 
   async function haalJwks(id: string): Promise<Jwks> {

@@ -28,7 +28,7 @@ Open daarna http://127.0.0.1:3000. Je komt op de startpagina. Voor een gebouwde 
 | `/procesapplicatie/index.html` | BLD portaal gebruikers: btw-aangifte doen als ondernemer (roept onder water de procesapplicatie aan) |
 | `/procesapplicatie/werklijst.html` | Ambtenaar portaal: werklijst btw-aangiften (roept onder water de procesapplicatie aan) |
 | `/instellingen.html` | Adressen van magazijn en NMC, zonder of met FSC |
-| `/nmc` (eerste tab), `/nmc/notificaties`, `/nmc/wijzigingen`, `/nmc/webhook`, `/nmc/notifynl-callback`, `/nmc/fsc`, `/nmc/use-cases` | De API van de NMC met de hand testen; zie [NMC testen](#nmc-testen) |
+| `/nmc` (eerste tab), `/nmc/notificaties`, `/nmc/wijzigingen`, `/nmc/webhook`, `/nmc/notifynl-callback`, `/nmc/fsc`, `/nmc/contactherstel`, `/nmc/use-cases` | De API van de NMC met de hand testen; zie [NMC testen](#nmc-testen) |
 | `/health` | Gezondheid van de server, zonder inlog |
 
 De kaarten "Live demo" in de presentatie:
@@ -148,9 +148,9 @@ Terug zonder FSC: `NMC_MODUS=direct` en `NMC_URL`.
 
 ## NMC testen
 
-Onder `/nmc` staat een testsectie met zes tabs. De tab [Use cases](#use-cases) voert een hele notificatie uit. Elke andere tab stuurt de aanroepen van een dienstverlener (of van NotifyNL) naar een gekozen NMC-omgeving en toont het verzoek, de status, de headers, de body, de duur en of de status klopt. De aanroepen komen uit de map `nmc` van de Bruno-collectie in moza-mock; waar die afwijkt van de OpenAPI-spec van de NMC, geldt de spec.
+Onder `/nmc` staat een testsectie met zeven tabs. De tab [Use cases](#use-cases) voert een hele notificatie uit. Elke andere tab stuurt de aanroepen van een dienstverlener (of van NotifyNL of de Contactherstelservice) naar een gekozen NMC-omgeving en toont het verzoek, de status, de headers, de body, de duur en of de status klopt. De aanroepen komen uit de map `nmc` van de Bruno-collectie in moza-mock; waar die afwijkt van de OpenAPI-spec van de NMC, geldt de spec.
 
-Wisselen van tab laadt de pagina niet opnieuw. Ingevulde velden, resultaten en de gekozen omgeving blijven staan, en een aanroep die nog loopt, maakt zijn werk af. Een `notificatieId` of cursor uit de ene tab staat daarna ook in de velden van de andere tabs die ervan afhangen. Elke tab houdt zijn eigen adres, dus terug en vooruit in de browser wisselen ook van tab. `/nmc` toont de eerste tab.
+Wisselen van tab laadt de pagina niet opnieuw. Ingevulde velden, resultaten en de gekozen omgeving blijven staan, en een aanroep die nog loopt, maakt zijn werk af. Een `notificatieId`, `contactherstelId` of cursor uit de ene tab staat daarna ook in de velden van de andere tabs die ervan afhangen. Elke tab houdt zijn eigen adres, dus terug en vooruit in de browser wisselen ook van tab. `/nmc` toont de eerste tab.
 
 Bij een andere omgeving blijft staan wat je zelf in een veld of body hebt getypt, zodat je hetzelfde verzoek naar meer omgevingen kunt sturen. Velden die je niet hebt gewijzigd, krijgen het voorbeeld met de onthouden waarden van de nieuwe omgeving. Resultaten verdwijnen, want die horen bij de vorige omgeving. Een waarde uit een antwoord overschrijft een gewijzigde body niet. Een gewijzigd formulier heeft een knop **Voorbeeld herstellen**, die het voorbeeld met de waarden van de gekozen omgeving terugzet. Na het herladen van de pagina staan de voorbeelden er weer.
 
@@ -168,13 +168,14 @@ Ontvangen events staan in het geheugen (maximaal 500) en zijn weg na een herstar
 | --- | --- |
 | `NMC_TEST_URL_PATROON` | Het adres van de NMC op ZAD, met `<deployment>` op de plek van de naam; zie [Latest en pull requests](#latest-en-pull-requests) |
 | `NMC_TEST_VERBINDING`, `NMC_TEST_FSC` | De `verbinding` (standaard `direct`) en het JSON-object `fsc` voor alle omgevingen uit het patroon, met de waarden die hieronder bij `NMC_TEST_OMGEVINGEN` staan |
-| `NMC_TEST_CALLBACK_TOKEN`, `NMC_TEST_GRANT_HASH` | Het callback-token en de grant-hash voor alle omgevingen uit het patroon. Een waarde met `_<ID>` gaat voor |
+| `NMC_TEST_CALLBACK_TOKEN`, `NMC_TEST_CHS_CALLBACK_TOKEN`, `NMC_TEST_GRANT_HASH` | De callback-tokens van NotifyNL en de CHS en de grant-hash voor alle omgevingen uit het patroon. Een waarde met `_<ID>` gaat voor |
 | `NMC_TEST_PROFIEL_URL` | Optioneel: het adres van de Profielservice voor alle omgevingen uit het patroon, zonder pad; zie [Use cases](#use-cases). Een eigen omgeving heeft daarvoor het veld `profielUrl` |
 | `NMC_TEST_GITHUB_API` | Adres van de API van GitHub, standaard `https://api.github.com`. Voor een nagebootste GitHub bij het testen |
 | `NMC_TEST_OMGEVINGEN` | JSON-lijst met omgevingen die je zelf toevoegt, bijvoorbeeld een lokale NMC; zie [Eigen omgevingen](#eigen-omgevingen) |
 | `WACHTWOORD`, `GEBRUIKER` | De inlog van de app. `WACHTWOORD` is hier verplicht |
 | `TERUGMELDADRES` | Het publieke adres van deze app. `TERUGMELDADRES` + `/events` moet letterlijk de webhook-URL bij de NMC zijn: het is de `aud` van de JWT |
 | `NMC_TEST_CALLBACK_TOKEN_<ID>` | Het token van de NotifyNL-callback, gelijk aan `NOTIFY_CALLBACK_BEARER_TOKEN` van die omgeving |
+| `NMC_TEST_CHS_CALLBACK_TOKEN_<ID>` | Optioneel: het token van de CHS-terugmelding, gelijk aan `nmc.chs.callback-bearer-token` van die omgeving; zie [Contactherstel](#contactherstel) |
 | `NMC_TEST_GRANT_HASH_<ID>` | De grant-hash van het contract met de NMC, voor het token |
 | `NMC_TEST_OUTWAY_GRANT_HASH_<ID>` | De grant-hash voor de outway, als die een eigen contract heeft. Standaard `NMC_TEST_GRANT_HASH_<ID>` |
 | `NMC_TEST_FSC_CERT`, `NMC_TEST_FSC_KEY` | Het group-certificaat van de outway en de sleutel, voor mTLS met de manager en de inway: de PEM zelf of het pad naar een bestand |
@@ -210,6 +211,24 @@ Je kunt het diagram ook zelf bewegen en zoomen:
 
 Een use case erbij is een definitie erbij in `nmc/usecases.ts`. Het veld `bij` van een stap zegt in welke baan van het diagram die staat.
 
+### Contactherstel
+
+De tab Contactherstel (`/nmc/contactherstel`) test contactherstel via de Contactherstelservice (CHS). De bodies en statussen komen uit `contactherstel-openapi.json` en `chs-callback-openapi.yaml` van de NMC; er zijn geen Bruno-verzoeken voor.
+
+**De tab werkt alleen tegen een NMC met de CHS-koppeling.** Die staat nog niet op `main` van de NMC; vandaag is dat de preview van NMC pull request 195, te kiezen in de keuzelijst met omgevingen. Een NMC zonder ingestelde CHS antwoordt op starten 501.
+
+| Aanroep | Wat |
+| --- | --- |
+| Contactherstel starten | `POST /contactherstellen` voor de laatst verstuurde notificatie. Het `contactherstelId` uit het antwoord staat daarna ingevuld bij de andere aanroepen |
+| Starten voor een partij zonder profiel | De CHS kent de partij niet; de NMC antwoordt 400 |
+| Status opvragen, Afronden, Intrekken | `GET` en `PATCH /contactherstellen/{contactherstelId}` |
+| CHS-terugmelding zonder token en met token | `POST /chs-callback`, zonder token 401 |
+
+- Starten, opvragen, afronden en intrekken gaan langs de `verbinding` van de omgeving, net als de tab Notificaties. De terugmelding gaat altijd rechtstreeks, zoals de CHS zelf.
+- De NMC verwerkt opvragen, afronden, intrekken en de terugmelding nog niet en antwoordt daar 501. Dan tellen 501 en de status uit het contract allebei als verwacht, en de pagina zegt dat de NMC de aanroep nog niet verwerkt.
+- Het token van de CHS vult de server in; het komt niet op de pagina en niet in het log. Zonder `NMC_TEST_CHS_CALLBACK_TOKEN_<ID>` (of `NMC_TEST_CHS_CALLBACK_TOKEN` bij het patroon) start de app gewoon, en staat bij de terugmelding met token op de tab wat er ontbreekt.
+- Het log toont `identificatieNummer` en `emailAdres` niet, wel het `contactherstelId`.
+
 ### Latest en pull requests
 
 ```bash
@@ -222,7 +241,7 @@ Met het patroon staan in de keuzelijst eerst `latest` en dan de open pull reques
 - Een pull request is alleen te kiezen als zijn preview 200 geeft op `/q/health/ready`.
 - Is GitHub niet bereikbaar, dan blijven `latest` en de laatst bekende lijst werken en staat dat op de pagina. De lijst staat in het geheugen: na een herstart zonder GitHub is er alleen `latest`.
 - Met `inway` of `outway` bepaalt het contract welke NMC antwoordt. Daarvoor is per omgeving een eigen `NMC_TEST_GRANT_HASH_<ID>` nodig; `NMC_TEST_GRANT_HASH` geldt alleen voor het token en `direct-met-token`.
-- Het callback-token en het FSC-token gaan mee naar de gekozen preview, en de code van die pull request kan ze lezen. Gebruik in de gedeelde variabelen daarom alleen testwaarden.
+- De callback-tokens en het FSC-token gaan mee naar de gekozen preview, en de code van die pull request kan ze lezen. Gebruik in de gedeelde variabelen daarom alleen testwaarden.
 - Een preview erft de sleutel voor de webhook van `latest`. Bij een event staat daarom de omgeving waar de sectie de notificatie heen stuurde. Van een notificatie die de sectie niet zelf verstuurde (of van vóór een herstart) staan alle omgevingen met die sleutel erbij.
 
 ### Eigen omgevingen
@@ -247,7 +266,7 @@ Omgevingen uit `NMC_TEST_OMGEVINGEN` staan onder die uit het patroon. Bij hetzel
 ]
 ```
 
-`verbinding` bepaalt hoe de tabs Notificaties, Wijzigingen en Webhook bij de NMC komen, en ook hoe de app de JWKS voor `/events` ophaalt:
+`verbinding` bepaalt hoe de tabs Notificaties, Wijzigingen en Webhook en de aanroepen van de dienstverlener op de tab Contactherstel bij de NMC komen, en ook hoe de app de JWKS voor `/events` ophaalt:
 
 | Waarde | Wat |
 | --- | --- |
@@ -258,7 +277,7 @@ Omgevingen uit `NMC_TEST_OMGEVINGEN` staan onder die uit het patroon. Bij hetzel
 
 Ontbreekt een adres, het OIN of een grant-hash die de gekozen `verbinding` nodig heeft, dan start de app niet; de melding noemt wat er ontbreekt. Bij een pull request uit de lijst blijkt dat pas bij de aanroep: die krijgt 409 met dezelfde uitleg. Ontbreken het certificaat en de sleutel allebei, of de group-CA, dan start de app wel, maar kunnen de aanroepen naar de manager en de inway mislukken.
 
-De tab FSC gebruikt altijd de manager, de inway en de outway uit `fsc`. De tab NotifyNL-callback gaat altijd rechtstreeks, zoals NotifyNL zelf.
+De tab FSC gebruikt altijd de manager, de inway en de outway uit `fsc`. De tab NotifyNL-callback gaat altijd rechtstreeks, zoals NotifyNL zelf. Op de tab Contactherstel volgen starten, opvragen, afronden en intrekken de `verbinding`; de CHS-terugmelding gaat altijd rechtstreeks.
 
 Lokaal proberen, met een NMC op poort 8081:
 

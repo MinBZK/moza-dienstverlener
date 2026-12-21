@@ -42,7 +42,7 @@ export function oordeel(u: Uitkomst): { titel: string; duur: string } {
   const status = u.antwoord ? `Status ${u.antwoord.status}` : 'Geen antwoord';
   return {
     titel: `${status}, ${u.zoalsVerwacht ? 'zoals verwacht' : `verwacht was ${u.verwacht}`}`,
-    duur: `${u.duurMs} ms${u.fout ? ` · ${u.fout}` : ''}`,
+    duur: `${u.nogNietVerwerkt ? 'De NMC verwerkt deze aanroep nog niet. ' : ''}${u.duurMs} ms${u.fout ? ` · ${u.fout}` : ''}`,
   };
 }
 

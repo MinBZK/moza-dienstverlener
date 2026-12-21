@@ -10,6 +10,7 @@ const leesbareVelden = new Set([
   'reference', 'status', 'notification_type', 'created_at', 'sent_at', 'completed_at',
   'title', 'detail', 'instance', 'violations', 'field', 'in', 'message',
   'keys', 'kty', 'use', 'alg', 'kid', 'token_type', 'expires_in', 'grant_type', 'code', 'error',
+  'contactherstelId', 'alLopend', 'berichtsoort', 'notificatieStatus',
 ]);
 
 // UUID's, datums en tijden: die lijken op een nummer in groepen, maar blijven leesbaar.

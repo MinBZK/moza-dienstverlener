@@ -5,19 +5,20 @@
 export type Tab = { id: string; titel: string; uitleg: string };
 
 // Waarden die het scherm per omgeving onthoudt en in vervolgaanroepen invult.
-export type WaardeNaam = 'notificatieId' | 'cursor' | 'beginCursor' | 'notifyId' | 'pogingId' | 'receipt';
+export type WaardeNaam = 'notificatieId' | 'cursor' | 'beginCursor' | 'notifyId' | 'pogingId' | 'receipt' | 'contactherstelId';
 export type Waarden = Partial<Record<WaardeNaam, string>>;
 
 // dienstverlener: zoals de omgeving is ingesteld; notifynl: rechtstreeks, zoals NotifyNL;
-// mock: het eigen /events van deze app; profielservice: rechtstreeks naar de Profielservice.
-export type Route = 'dienstverlener' | 'notifynl' | 'profielservice' | 'inway' | 'outway' | 'manager' | 'mock';
+// mock: het eigen /events van deze app; profielservice: rechtstreeks naar de Profielservice;
+// chs: rechtstreeks, zoals de Contactherstelservice.
+export type Route = 'dienstverlener' | 'notifynl' | 'chs' | 'profielservice' | 'inway' | 'outway' | 'manager' | 'mock';
 
 export type Aanroep = {
   id: string;
   tab: string;
   titel: string;
   uitleg: string;
-  methode: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  methode: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   // Een {naam} in het pad is een UUID die bij de aanroep meekomt.
   pad: string;
   route: Route;
@@ -31,8 +32,14 @@ export type Aanroep = {
   // Stuur de bewaarde receipt als die er is, in plaats van het sjabloon.
   herhaaltReceipt?: boolean;
   metCallbackToken?: boolean;
+  metChsToken?: boolean;
+  // De NMC antwoordt hier voorlopig 501; dat telt ook als verwacht.
+  nogNietVerwerkt?: boolean;
   onthoudt?: WaardeNaam[];
 };
+
+export const zoalsVerwacht = (aanroep: Aanroep, status: number | undefined): boolean =>
+  status === aanroep.verwacht || (Boolean(aanroep.nogNietVerwerkt) && status === 501);
 
 export const tabs: Tab[] = [
   { id: 'notificaties', titel: 'Notificaties', uitleg: 'Neem centraal of decentraal een notificatie aan. Deze aanroepen kunnen een echte e-mail versturen.' },
@@ -40,6 +47,7 @@ export const tabs: Tab[] = [
   { id: 'webhook', titel: 'Webhook', uitleg: 'De CloudEvents die de NMC op /events van deze mock aflevert, en de sleutels waarmee de mock de handtekening controleert.' },
   { id: 'notifynl-callback', titel: 'NotifyNL-callback', uitleg: 'Speel NotifyNL na en meld de bezorgstatus van een verzendpoging.' },
   { id: 'fsc', titel: 'FSC', uitleg: 'Haal een toegangstoken op en verstuur een notificatie via de inway of de outway. Deze aanroepen kunnen een echte e-mail versturen.' },
+  { id: 'contactherstel', titel: 'Contactherstel', uitleg: 'Start als dienstverlener contactherstel via de Contactherstelservice (CHS), volg en beëindig het, en speel de terugmelding van de CHS na. Werkt alleen tegen een NMC met de CHS-koppeling.' },
   { id: 'use-cases', titel: 'Use cases', uitleg: 'Voer met één klik een hele notificatie uit, van versturen tot bezorgd, en volg elke stap. Een run kan een echte e-mail versturen; het adres moet op de gastenlijst van NotifyNL staan.' },
 ];
 
@@ -67,6 +75,11 @@ const pogingVelden = { notifyId: 'Notify-id van de poging (notify_id)', pogingId
 export const fscTokenBody = 'grant_type=client_credentials&scope={{grantHash}}&client_id={{outwayOin}}';
 
 const voorbeeldNotificatie = '0f9e8d7c-6b5a-4c3d-8e1f-2a3b4c5d6e7f';
+
+const contactherstelStart = (identificatieType: string, identificatieNummer: string, emailAdres: string) =>
+  json({ identificatieType, identificatieNummer, emailAdres, notificatieId: '{{notificatieId}}', berichtsoort: 'kennisgeving', notificatieStatus: 'niet-bezorgbaar' });
+
+const contactherstelVeld = { contactherstelId: 'Contactherstel-id' };
 
 export const aanroepen: Aanroep[] = [
   {
@@ -193,6 +206,48 @@ export const aanroepen: Aanroep[] = [
     uitleg: 'De mock stuurt alleen de grant-hash mee; de outway regelt het token en de verbinding met de inway.',
     methode: 'POST', pad: `${api}/decentraal/notificaties`, route: 'outway', verwacht: 202,
     body: decentraleNotificatie('Test BV Donald'), onthoudt: ['notificatieId'],
+  },
+  // Bron: contactherstel-openapi.json en chs-callback-openapi.yaml van de NMC; er zijn geen Bruno-verzoeken voor.
+  {
+    id: 'contactherstel-starten', tab: 'contactherstel', titel: 'Contactherstel starten',
+    uitleg: 'De NMC zet de aanvraag door naar de CHS. Alleen voor een notificatie die deze dienstverlener zelf verstuurde; de laatst verstuurde notificatie is ingevuld. Het contactherstel-id uit het antwoord wordt onthouden.',
+    methode: 'POST', pad: `${api}/contactherstellen`, route: 'dienstverlener', verwacht: 202,
+    body: contactherstelStart('KVK', '68750110', 'donald@testbv.nl'), onthoudt: ['contactherstelId'],
+  },
+  {
+    id: 'contactherstel-zonder-profiel', tab: 'contactherstel', titel: 'Starten voor een partij zonder profiel',
+    uitleg: 'De CHS kent geen profiel voor deze partij en antwoordt 404; de NMC maakt daar 400 van.',
+    methode: 'POST', pad: `${api}/contactherstellen`, route: 'dienstverlener', verwacht: 400,
+    body: contactherstelStart('BSN', '999996915', 'starten-niet-gevonden@example.nl'),
+  },
+  {
+    id: 'contactherstel-opvragen', tab: 'contactherstel', titel: 'Status opvragen',
+    uitleg: 'Vraagt de status van het contactherstel op.', methode: 'GET', pad: `${api}/contactherstellen/{contactherstelId}`, route: 'dienstverlener', verwacht: 200,
+    invulvelden: contactherstelVeld, nogNietVerwerkt: true,
+  },
+  {
+    id: 'contactherstel-afronden', tab: 'contactherstel', titel: 'Afronden',
+    uitleg: 'Meldt dat het contact hersteld is.',
+    methode: 'PATCH', pad: `${api}/contactherstellen/{contactherstelId}`, route: 'dienstverlener', verwacht: 200,
+    body: json({ status: 'afgerond' }), invulvelden: contactherstelVeld, nogNietVerwerkt: true,
+  },
+  {
+    id: 'contactherstel-intrekken', tab: 'contactherstel', titel: 'Intrekken',
+    uitleg: 'Meldt dat contactherstel niet meer nodig is.',
+    methode: 'PATCH', pad: `${api}/contactherstellen/{contactherstelId}`, route: 'dienstverlener', verwacht: 200,
+    body: json({ status: 'ingetrokken' }), invulvelden: contactherstelVeld, nogNietVerwerkt: true,
+  },
+  {
+    id: 'chs-callback-zonder-token', tab: 'contactherstel', titel: 'CHS-terugmelding zonder token',
+    uitleg: 'Speelt de CHS na, rechtstreeks naar de NMC. Zonder bearer token weigert de NMC de terugmelding.',
+    methode: 'POST', pad: `${api}/chs-callback`, route: 'chs', verwacht: 401,
+    body: json({ contactherstelId: '00000000-0000-4000-8000-000000000000', status: 'afgeleverd' }),
+  },
+  {
+    id: 'chs-callback', tab: 'contactherstel', titel: 'CHS-terugmelding',
+    uitleg: 'Speelt de CHS na en meldt de nieuwe status van het contactherstel, met het token van de CHS. De server vult het token in.',
+    methode: 'POST', pad: `${api}/chs-callback`, route: 'chs', verwacht: 204, metChsToken: true,
+    body: json({ contactherstelId: '{{contactherstelId}}', status: 'afgeleverd' }), invulvelden: contactherstelVeld, nogNietVerwerkt: true,
   },
 ];
 

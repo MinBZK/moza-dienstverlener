@@ -95,10 +95,10 @@ test('de configuratie geeft latest, de pull requests en de eigen omgevingen, zon
   const tekst = await (await fetch(`${mock.url}/api/nmc-test/configuratie`, { headers: inlog })).text();
   const c = JSON.parse(tekst);
   assert.deepEqual(c.omgevingen, [
-    { id: 'latest', naam: 'latest', nmcUrl: `${previews.url}/latest`, verbinding: 'direct-met-token', beschikbaar: true },
-    { id: 'pr-12', naam: 'PR 12: Retentie', nmcUrl: `${previews.url}/pr-12`, verbinding: 'direct-met-token', beschikbaar: true },
-    { id: 'pr-9', naam: 'PR 9: Webhook', nmcUrl: `${previews.url}/pr-9`, verbinding: 'direct-met-token', beschikbaar: false },
-    { id: 'lokaal', naam: 'Lokaal', nmcUrl: lokaal.url, verbinding: 'direct' },
+    { id: 'latest', naam: 'latest', nmcUrl: `${previews.url}/latest`, verbinding: 'direct-met-token', beschikbaar: true, ontbreekt: { 'chs-callback': 'NMC_TEST_CHS_CALLBACK_TOKEN_LATEST' } },
+    { id: 'pr-12', naam: 'PR 12: Retentie', nmcUrl: `${previews.url}/pr-12`, verbinding: 'direct-met-token', beschikbaar: true, ontbreekt: { 'chs-callback': 'NMC_TEST_CHS_CALLBACK_TOKEN_PR_12' } },
+    { id: 'pr-9', naam: 'PR 9: Webhook', nmcUrl: `${previews.url}/pr-9`, verbinding: 'direct-met-token', beschikbaar: false, ontbreekt: { 'chs-callback': 'NMC_TEST_CHS_CALLBACK_TOKEN_PR_9' } },
+    { id: 'lokaal', naam: 'Lokaal', nmcUrl: lokaal.url, verbinding: 'direct', ontbreekt: { 'chs-callback': 'NMC_TEST_CHS_CALLBACK_TOKEN_LOKAAL' } },
   ]);
   assert.ok(c.lijst.opgehaaldOp);
   assert.equal(c.lijst.fout, undefined);

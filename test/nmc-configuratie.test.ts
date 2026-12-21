@@ -110,6 +110,22 @@ test('omgevingen uit het patroon delen verbinding, token en grant-hash; een eige
   assert.deepEqual([...c.geheimen].sort(), ['eigen-token', 'gedeeld-token', 'gedeelde-hash']);
 });
 
+test('het callback-token van de CHS komt per omgeving uit een eigen variabele, is een geheim en mag ontbreken', () => {
+  const c = leesConfiguratie(env([omgeving, { id: 'zonder', nmcUrl: 'https://nmc.example.nl' }], { NMC_TEST_CHS_CALLBACK_TOKEN_PR_135: 'chs-token' }))!;
+  assert.equal(c.omgevingen[0].chsCallbackToken, 'chs-token');
+  assert.equal(c.omgevingen[0].callbackToken, '');
+  assert.equal(c.omgevingen[1].chsCallbackToken, '');
+  assert.deepEqual(c.geheimen, ['chs-token']);
+});
+
+test('omgevingen uit het patroon delen het CHS-token; een eigen waarde gaat voor', () => {
+  const c = leesConfiguratie(metPatroon({ NMC_TEST_CHS_CALLBACK_TOKEN: 'gedeeld-chs', NMC_TEST_CHS_CALLBACK_TOKEN_PR_7: 'eigen-chs' }))!;
+  assert.equal(c.lijst!.maakOmgeving('latest', 'latest').chsCallbackToken, 'gedeeld-chs');
+  assert.equal(c.lijst!.maakOmgeving('pr-7', 'PR 7').chsCallbackToken, 'eigen-chs');
+  assert.deepEqual([...c.geheimen].sort(), ['eigen-chs', 'gedeeld-chs']);
+  assert.equal(leesConfiguratie(metPatroon())!.lijst!.maakOmgeving('latest', 'latest').chsCallbackToken, '');
+});
+
 test('de gedeelde waarden gelden niet voor omgevingen uit NMC_TEST_OMGEVINGEN', () => {
   const c = leesConfiguratie(env([omgeving], { NMC_TEST_CALLBACK_TOKEN: 'x', NMC_TEST_GRANT_HASH: 'y' }))!;
   assert.equal(c.omgevingen[0].callbackToken, '');

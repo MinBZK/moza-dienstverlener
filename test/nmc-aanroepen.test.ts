@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { aanroepen, tabs } from '../nmc/aanroepen.ts';
+import { aanroepen, tabs, zoalsVerwacht } from '../nmc/aanroepen.ts';
 import { bewaar, maakWaardenopslag, vulBodyIn, vulQueryIn } from '../nmc/invullen.ts';
 
 const vind = (id: string) => aanroepen.find((a) => a.id === id)!;
 const json = (id: string, waarden = {}) => JSON.parse(vulBodyIn(vind(id), waarden)!);
 
-test('er zijn zes tabs en elke aanroep hoort bij een tab', () => {
-  assert.deepEqual(tabs.map((t) => t.id), ['notificaties', 'wijzigingen', 'webhook', 'notifynl-callback', 'fsc', 'use-cases']);
+test('er zijn zeven tabs en elke aanroep hoort bij een tab', () => {
+  assert.deepEqual(tabs.map((t) => t.id), ['notificaties', 'wijzigingen', 'webhook', 'notifynl-callback', 'fsc', 'contactherstel', 'use-cases']);
   for (const a of aanroepen) assert.ok(tabs.some((t) => t.id === a.tab), a.id);
   assert.equal(new Set(aanroepen.map((a) => a.id)).size, aanroepen.length);
 });
@@ -27,6 +27,8 @@ test('de verwachte statussen', () => {
     jwks: 200, 'webhook-ongeldig': 401,
     'callback-zonder-token': 401, 'callback-delivered': 204, 'callback-herhaling': 204, 'callback-permanent-failure': 204,
     'fsc-token': 200, 'fsc-inway': 202, 'fsc-outway': 202,
+    'contactherstel-starten': 202, 'contactherstel-zonder-profiel': 400, 'contactherstel-opvragen': 200,
+    'contactherstel-afronden': 200, 'contactherstel-intrekken': 200, 'chs-callback-zonder-token': 401, 'chs-callback': 204,
   });
 });
 
@@ -73,6 +75,51 @@ test('een bewaarde receipt wordt alleen opnieuw gevuld als de receipt zelf wijzi
   assert.equal(vulBodyIn(herhaling, { receipt: '{"id":"1"}', pogingId: 'p2' }, ['pogingId']), undefined);
   assert.equal(vulBodyIn(herhaling, { receipt: '{"id":"1"}' }, ['receipt']), '{"id":"1"}');
   assert.equal(JSON.parse(vulBodyIn(herhaling, { pogingId: 'p2' }, ['pogingId'])!).reference, 'p2');
+});
+
+test('contactherstel starten volgt het contract en vult de notificatieId van een eerdere aanroep in', () => {
+  const body = json('contactherstel-starten', { notificatieId: 'n-1' });
+  assert.deepEqual(Object.keys(body).sort(), ['berichtsoort', 'emailAdres', 'identificatieNummer', 'identificatieType', 'notificatieId', 'notificatieStatus']);
+  assert.equal(body.notificatieId, 'n-1');
+  assert.equal(body.notificatieStatus, 'niet-bezorgbaar');
+  assert.equal(json('contactherstel-zonder-profiel', { notificatieId: 'n-1' }).identificatieNummer, '999996915');
+  assert.equal(vind('contactherstel-starten').pad, '/api/nmc/v1/contactherstellen');
+  assert.equal(vind('contactherstel-starten').route, 'dienstverlener');
+});
+
+test('de contactherstelId uit het startantwoord wordt bewaard en gaat naar opvragen, bijwerken en de terugmelding', () => {
+  const w = bewaar({ notificatieId: 'n-1' }, vind('contactherstel-starten'), '', { status: 202, body: '{"contactherstelId":"c-1","alLopend":false}' });
+  assert.deepEqual(w, { notificatieId: 'n-1', contactherstelId: 'c-1' });
+  for (const id of ['contactherstel-opvragen', 'contactherstel-afronden', 'contactherstel-intrekken']) {
+    assert.equal(vind(id).pad, '/api/nmc/v1/contactherstellen/{contactherstelId}', id);
+    assert.ok(vind(id).invulvelden?.contactherstelId, id);
+  }
+  assert.equal(vind('contactherstel-opvragen').methode, 'GET');
+  assert.equal(json('contactherstel-afronden').status, 'afgerond');
+  assert.equal(json('contactherstel-intrekken').status, 'ingetrokken');
+  assert.equal(json('chs-callback', w).contactherstelId, 'c-1');
+  // Een fout antwoord laat de bewaarde id staan.
+  assert.deepEqual(bewaar(w, vind('contactherstel-starten'), '', { status: 400, body: '{"contactherstelId":"c-2"}' }), w);
+});
+
+test('de terugmelding van de CHS gaat rechtstreeks, met en zonder token', () => {
+  assert.equal(vind('chs-callback').route, 'chs');
+  assert.equal(vind('chs-callback').metChsToken, true);
+  assert.equal(vind('chs-callback-zonder-token').route, 'chs');
+  assert.equal(vind('chs-callback-zonder-token').metChsToken, undefined);
+  assert.equal(vind('chs-callback').pad, '/api/nmc/v1/chs-callback');
+});
+
+test('waar de NMC nog 501 geeft, tellen 501 en de status uit het contract als verwacht', () => {
+  for (const id of ['contactherstel-opvragen', 'contactherstel-afronden', 'contactherstel-intrekken', 'chs-callback']) {
+    assert.equal(zoalsVerwacht(vind(id), vind(id).verwacht), true, id);
+    assert.equal(zoalsVerwacht(vind(id), 501), true, id);
+    assert.equal(zoalsVerwacht(vind(id), 404), false, id);
+  }
+  assert.equal(zoalsVerwacht(vind('contactherstel-starten'), 501), false);
+  assert.equal(zoalsVerwacht(vind('chs-callback-zonder-token'), 501), false);
+  assert.equal(zoalsVerwacht(vind('decentraal'), 501), false);
+  assert.equal(zoalsVerwacht(vind('decentraal'), undefined), false);
 });
 
 // Een nagebootste localStorage.

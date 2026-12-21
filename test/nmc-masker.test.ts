@@ -25,6 +25,19 @@ test('het log houdt de velden van een event en een probleem leesbaar', () => {
     { title: 'Fout', status: 400, detail: '••• is ongeldig' });
 });
 
+test('het log toont een contactherstel zonder de ontvanger', () => {
+  const id = '12345678-6d7e-4b1a-9c3e-2f1d0b8a7e65';
+  const log = bodyVoorLog(JSON.stringify({
+    identificatieType: 'KVK', identificatieNummer: '68750110', emailAdres: 'donald@testbv.nl',
+    notificatieId: id, berichtsoort: 'kennisgeving', notificatieStatus: 'niet-bezorgbaar',
+  }));
+  assert.deepEqual(log, {
+    identificatieType: 'KVK', identificatieNummer: '•••', emailAdres: '•••',
+    notificatieId: id, berichtsoort: 'kennisgeving', notificatieStatus: 'niet-bezorgbaar',
+  });
+  assert.deepEqual(bodyVoorLog(`{"contactherstelId":"${id}","alLopend":false}`), { contactherstelId: id, alLopend: false });
+});
+
 test('een body die geen JSON is komt niet in het log', () => {
   assert.equal(bodyVoorLog('Donald'), '(geen JSON, 6 tekens)');
   assert.equal(bodyVoorLog(''), undefined);

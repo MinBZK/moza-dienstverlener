@@ -9,7 +9,8 @@ import type { OntvangenEvent } from '../nmc/sectie.ts';
 import { codeblok, kop, maak, roepAan, tekst, toonUitkomst } from './nmc-delen.ts';
 import { maakUseCases } from './usecases.ts';
 
-type Omgeving = { id: string; naam: string; nmcUrl: string; profielUrl?: string; verbinding: string; beschikbaar?: boolean };
+// `ontbreekt`: per aanroep wat er op de server ontbreekt om hem te versturen.
+type Omgeving = { id: string; naam: string; nmcUrl: string; profielUrl?: string; verbinding: string; beschikbaar?: boolean; ontbreekt?: Record<string, string> };
 type Omgevingen = { omgevingen: Omgeving[]; lijst?: Lijststand };
 type Configuratie = Omgevingen & { webhookUrl: string; tabs: Tab[]; aanroepen: Aanroep[] };
 type Formulier = { vul: (gewijzigd?: WaardeNaam[]) => void; wisUitkomst: () => void };
@@ -47,6 +48,8 @@ function overgangen(body: string, notificatieId: string): string {
 function maakFormulier(aanroep: Aanroep, huidige: () => Omgeving, naUitkomst: (gewijzigd: WaardeNaam[]) => void): Formulier & { el: HTMLElement } {
   const queryvelden = Object.keys(aanroep.query ?? {});
   const invulvelden = Object.entries(aanroep.invulvelden ?? {}) as [WaardeNaam, string][];
+  // De ids in het pad komen uit het invulveld met dezelfde naam.
+  const padvelden = [...aanroep.pad.matchAll(/\{(\w+)\}/g)].map(([, naam]) => naam);
   const leest = leestEvents(aanroep);
   const heeftBody = aanroep.body !== undefined;
 
@@ -75,10 +78,11 @@ function maakFormulier(aanroep: Aanroep, huidige: () => Omgeving, naUitkomst: (g
   const herstel = maak('nldd-button', { appearance: 'secondary', type: 'button', text: 'Voorbeeld herstellen', 'accessible-label': `Voorbeeld herstellen: ${aanroep.titel}`, hidden: '' });
   form.append(maak('nldd-form-actions', {}, maak('nldd-button-group', {}, knop, herstel)));
 
+  const ontbreekt = maak('nldd-inline-dialog', { variant: 'warning', text: 'Niet te versturen op deze omgeving' });
   const uitkomst = maak('nldd-container', { gap: '8' });
   const el = maak('nldd-card', {}, maak('nldd-container', { gap: '16', padding: '24', 'sm-padding': '16' },
     maak('nldd-title', { text: aanroep.titel, 'heading-level': '2', size: 'display-4' }),
-    tekst(`${aanroep.uitleg} Verwachte status: ${aanroep.verwacht}.`),
+    tekst(`${aanroep.uitleg} Verwachte status: ${aanroep.verwacht}${aanroep.nogNietVerwerkt ? ', of 501 zolang de NMC deze aanroep nog niet verwerkt' : ''}.`),
     codeblok(`${aanroep.methode} ${aanroep.pad}`),
     form,
     uitkomst,
@@ -92,13 +96,27 @@ function maakFormulier(aanroep: Aanroep, huidige: () => Omgeving, naUitkomst: (g
     naarEersteVeld: () => form.querySelector<HTMLElement>('nldd-text-field, nldd-multi-line-text-field')?.focus(),
   });
 
+  function toonOntbreekt(): void {
+    const o = huidige();
+    const mist = o.ontbreekt?.[aanroep.id];
+    if (mist) {
+      ontbreekt.setAttribute('supporting-text', `Voor ${o.naam} ontbreekt op de server: ${mist}.`);
+      form.before(ontbreekt);
+      knop.setAttribute('disabled', '');
+    } else {
+      ontbreekt.remove();
+      knop.removeAttribute('disabled');
+    }
+  }
+
   function vul(gewijzigd?: WaardeNaam[]): void {
     invoer.vul(leesWaarden(huidige().id), gewijzigd);
     toonHerstel();
+    toonOntbreekt();
   }
 
   bijVersturen(form, async () => {
-    if (knop.hasAttribute('loading')) return;
+    if (knop.hasAttribute('loading') || knop.hasAttribute('disabled')) return;
     knop.setAttribute('loading', '');
     const omgeving = huidige();
     const verstuurd = waarde(form, 'body');
@@ -109,6 +127,7 @@ function maakFormulier(aanroep: Aanroep, huidige: () => Omgeving, naUitkomst: (g
         aanroep: aanroep.id,
         body: heeftBody ? verstuurd : undefined,
         query: Object.fromEntries(queryvelden.map((naam) => [naam, waarde(form, naam).trim()])),
+        ...(padvelden.length ? { padwaarden: Object.fromEntries(padvelden.map((naam) => [naam, waarde(form, naam).trim()])) } : {}),
       });
       if (uit.antwoord) {
         const oud = leesWaarden(omgeving.id);

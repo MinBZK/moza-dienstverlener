@@ -29,15 +29,15 @@ export function vulQueryIn(aanroep: Aanroep, waarden: Waarden, gewijzigd?: Waard
 export function bewaar(waarden: Waarden, aanroep: Aanroep, verstuurd: string, antwoord: { status: number; body: string }): Waarden {
   if (!aanroep.onthoudt || antwoord.status !== aanroep.verwacht) return waarden;
   if (aanroep.onthoudt.includes('receipt')) return { ...waarden, receipt: verstuurd };
-  let body: { notificatieId?: unknown; cursor?: unknown };
+  let body: Record<string, unknown>;
   try {
-    body = JSON.parse(antwoord.body);
+    body = JSON.parse(antwoord.body) ?? {};
   } catch {
     return waarden;
   }
   const nieuw = { ...waarden };
   for (const naam of aanroep.onthoudt) {
-    const waarde = naam === 'notificatieId' ? body.notificatieId : body.cursor;
+    const waarde = naam === 'cursor' || naam === 'beginCursor' ? body.cursor : body[naam];
     if (typeof waarde === 'string' && waarde) nieuw[naam] = waarde;
   }
   return nieuw;

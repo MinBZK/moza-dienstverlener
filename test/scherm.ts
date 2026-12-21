@@ -20,10 +20,13 @@ const html = readFileSync(join(import.meta.dirname, '..', 'nmc.html'), 'utf8');
 
 export const omgevingen = [
   { id: 'stable', naam: 'Stable', nmcUrl: 'http://nmc.stable', verbinding: 'direct' },
-  { id: 'lokaal', naam: 'Lokaal', nmcUrl: 'http://nmc.lokaal', verbinding: 'direct', profielUrl: 'http://profiel.lokaal' },
+  {
+    id: 'lokaal', naam: 'Lokaal', nmcUrl: 'http://nmc.lokaal', verbinding: 'direct', profielUrl: 'http://profiel.lokaal',
+    ontbreekt: { 'chs-callback': 'NMC_TEST_CHS_CALLBACK_TOKEN_LOKAAL' },
+  },
 ];
 
-export type Aanroepverzoek = { omgeving: string; aanroep: string; body?: string; query?: Record<string, string> };
+export type Aanroepverzoek = { omgeving: string; aanroep: string; body?: string; query?: Record<string, string>; padwaarden?: Record<string, string> };
 
 type Opties = {
   // Het antwoord van de mock op POST /api/nmc-test/aanroep.
