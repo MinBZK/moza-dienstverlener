@@ -17,6 +17,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=bouw /app/dist ./dist
 COPY server.ts bijlage.ts beschikking.ts ./
+COPY nmc ./nmc
 COPY testdata ./testdata
 # De app bewaart instellingen.json standaard in /app (zie INSTELLINGEN_BESTAND); die map moet van de
 # gebruiker node zijn.

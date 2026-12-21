@@ -7,10 +7,13 @@
 
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { readFile, writeFile } from 'node:fs/promises';
-import { extname, join, normalize } from 'node:path';
+import { extname, join, normalize, posix } from 'node:path';
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { maakTestbijlage } from './bijlage.ts';
 import { maakBeschikking, type Aangifte } from './beschikking.ts';
+import { tabs } from './nmc/aanroepen.ts';
+import { leesConfiguratie } from './nmc/configuratie.ts';
+import { maakNmcSectie } from './nmc/sectie.ts';
 
 // Per dienst twee opties: zonder FSC (direct naar de dienst) of met FSC
 // (via de eigen Outway, met de grant-hash van het contract als header).
@@ -519,6 +522,16 @@ async function viaBus(req: IncomingMessage, res: ServerResponse, busPad: string)
   }
 }
 
+// NMC-testsectie (/nmc/...): alleen met NMC_TEST_OMGEVINGEN. Dan neemt de sectie ook POST /events
+// over, met controle van de handtekening.
+const nmcConfiguratie = leesConfiguratie(process.env);
+const nmcSectie =
+  nmcConfiguratie &&
+  maakNmcSectie(nmcConfiguratie, poort, (body) => voegToe({ soort: 'statusmelding', verzoek: { methode: 'POST', url: '/events', body } }));
+
+// Elke tab van de testsectie heeft een eigen adres en gebruikt dezelfde pagina; /nmc toont de eerste tab.
+const nmcPaden = new Set(['/nmc', ...tabs.map((t) => `/nmc/${t.id}`)]);
+
 async function verwerkApi(req: IncomingMessage, res: ServerResponse, pad: string): Promise<boolean> {
   const methode = req.method ?? 'GET';
 
@@ -803,6 +816,7 @@ const inlogWachtwoord = process.env.WACHTWOORD ?? '';
 function magErin(req: IncomingMessage, pad: string): boolean {
   if (!inlogWachtwoord) return true;
   if (pad === '/events' && req.method === 'POST') return true;
+  if (pad === '/health' && req.method === 'GET') return true;
   const [soort, waarde] = (req.headers.authorization ?? '').split(' ');
   if (soort !== 'Basic' || !waarde) return false;
   const verwacht = Buffer.from(`${inlogGebruiker}:${inlogWachtwoord}`);
@@ -811,20 +825,40 @@ function magErin(req: IncomingMessage, pad: string): boolean {
 }
 
 createServer(async (req, res) => {
-  const pad = new URL(req.url ?? '/', 'http://localhost').pathname;
-  if (!magErin(req, pad)) {
-    res.writeHead(401, { 'www-authenticate': 'Basic realm="Fundament Dienstverlener", charset="UTF-8"' }).end('Inloggen nodig.');
-    return;
-  }
   try {
+    if (!URL.canParse(req.url ?? '/', 'http://localhost')) {
+      res.writeHead(400).end('Ongeldig adres.');
+      return;
+    }
+    const { pathname: pad, search } = new URL(req.url ?? '/', 'http://localhost');
+    if (!magErin(req, pad)) {
+      res.writeHead(401, { 'www-authenticate': 'Basic realm="Fundament Dienstverlener", charset="UTF-8"' }).end('Inloggen nodig.');
+      return;
+    }
+    if (pad === '/health' && req.method === 'GET') return stuurJson(res, 200, { status: 'UP' });
+    if (nmcSectie && (await nmcSectie.verwerk(req, res, pad))) return;
     if (await verwerkApi(req, res, pad)) return;
+    // Alleen naar een bekend pad, dus nooit naar een andere site.
+    if (nmcSectie && pad.endsWith('/') && nmcPaden.has(pad.slice(0, -1))) {
+      res.writeHead(308, { location: pad.slice(0, -1) + search }).end();
+      return;
+    }
+    const pagina = nmcPaden.has(pad) ? '/nmc.html' : pad;
+    // Met normalize, want //nmc.html geeft dezelfde pagina.
+    if (/^\/nmc([/.]|$)/.test(posix.normalize(pad))) {
+      res.setHeader('content-security-policy', "frame-ancestors 'none'");
+      res.setHeader('x-frame-options', 'DENY');
+    }
     if (vite) {
+      if (pagina !== pad) req.url = pagina;
       vite.middlewares(req, res);
       return;
     }
-    await serveerStatisch(res, pad);
+    await serveerStatisch(res, pagina);
   } catch (e) {
-    stuurJson(res, 500, { fout: e instanceof Error ? e.message : String(e) });
+    // Een antwoord dat al begonnen is, is niet meer te vervangen; nog een keer writeHead geeft zelf een fout.
+    if (res.headersSent) res.destroy();
+    else stuurJson(res, 500, { fout: e instanceof Error ? e.message : String(e) });
   }
 }).listen(poort, host, () => {
   console.log(`Fundament Dienstverlener draait op http://${host === '0.0.0.0' ? 'localhost' : host}:${poort}${isDev ? ' (ontwikkelmodus)' : ''}`);
